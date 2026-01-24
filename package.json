@@ -7,17 +7,27 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "dev:emu": "vite",
+    "build:staging": "vite build --mode staging",
+    "build:prod": "vite build --mode production",
+    "deploy:staging": "npm run build:staging && firebase use staging && firebase deploy --only hosting",
+    "deploy:prod": "npm run build:prod && firebase use prod && firebase deploy --only hosting"
   },
   "dependencies": {
+    "algoliasearch": "^5.20.0",
+    "firebase": "^12.8.0",
     "react": "^19.2.0",
-    "react-dom": "^19.2.0"
+    "react-dom": "^19.2.0",
+    "react-router-dom": "^7.1.0"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.1",
     "@types/node": "^24.10.1",
     "@types/react": "^19.2.5",
     "@types/react-dom": "^19.2.3",
+    "@typescript-eslint/eslint-plugin": "^8.53.1",
+    "@typescript-eslint/parser": "^8.53.1",
     "@vitejs/plugin-react": "^5.1.1",
     "eslint": "^9.39.1",
     "eslint-plugin-react-hooks": "^7.0.1",

@@ -1,0 +1,10 @@
+# 빌드 + deploy:prod
+npm run deploy:prod
+firebase deploy --only functions
+
+npm firebase emulators:start --only hosting,firestore,auth,functions,database
+npm start
+-localhost:3000
+
+npm run build
+
