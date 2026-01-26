@@ -19,12 +19,9 @@ export default function LoginModal({ isOpen, onClose, onSuccess }: LoginModalPro
   const handleGoogleLogin = async () => {
     setIsLoading(true);
     try {
-      console.log("here1");
       await loginWithGoogle();
-      console.log("here2");
       onSuccess();
     } catch (error) {
-      console.error("Google login failed:", error);
       showToast("Google login failed", "error");
     } finally {
       setIsLoading(false);

@@ -15,6 +15,10 @@ const defaultCovers = [
   "andrei-castanha-zSbiRO6qBDY-unsplash.jpg",
   "fast-ink-GqY_AU1QOaE-unsplash.jpg",
   "morgan-marinoni-QPow-FC0gwQ-unsplash.jpg",
+  "muhammad-afandi-_1_dl3yiLLc-unsplash.jpg",
+  "ogie-vJG0I2woCmg-unsplash.jpg",
+  "pixeliota-N1Rfk1JaoNM-unsplash.jpg",
+  "thingsneverchange-icmAVo67uUY-unsplash.jpg",
 ];
 
 function getRandomBookCover(): string {

@@ -1,11 +1,11 @@
-import { useState } from 'react';
-import { collection, query, where, getDocs, doc, getDoc } from 'firebase/firestore';
-import { db, createBook, createOrUpdateRating } from '../firebase';
-import { useAuth } from '../contexts/AuthContext';
-import { useToast } from '../contexts/ToastContext';
-import BookSearchModal from './BookSearchModal';
-import type { NaverBookItem } from '../types';
-import './Modal.css';
+import { useState } from "react";
+import { collection, query, where, getDocs, doc, getDoc } from "firebase/firestore";
+import { db, createBook, createOrUpdateRating } from "../firebase";
+import { useAuth } from "../contexts/AuthContext";
+import { useToast } from "../contexts/ToastContext";
+import BookSearchModal from "./BookSearchModal";
+import type { NaverBookItem } from "../types";
+import "./Modal.css";
 
 interface NewBookModalProps {
   isOpen: boolean;
@@ -13,19 +13,15 @@ interface NewBookModalProps {
   onSuccess: () => void;
 }
 
-export default function NewBookModal({
-  isOpen,
-  onClose,
-  onSuccess,
-}: NewBookModalProps) {
+export default function NewBookModal({ isOpen, onClose, onSuccess }: NewBookModalProps) {
   const { firebaseUser, userProfile, isAuthenticated } = useAuth();
   const { showToast } = useToast();
 
-  const [title, setTitle] = useState('');
-  const [author, setAuthor] = useState('');
-  const [imageUrl, setImageUrl] = useState('');
-  const [isbn, setIsbn] = useState('');
-  const [question, setQuestion] = useState('');
+  const [title, setTitle] = useState("");
+  const [author, setAuthor] = useState("");
+  const [imageUrl, setImageUrl] = useState("");
+  const [isbn, setIsbn] = useState("");
+  const [question, setQuestion] = useState("");
   const [rating, setRating] = useState<number | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [showBookSearch, setShowBookSearch] = useState(false);
@@ -33,11 +29,11 @@ export default function NewBookModal({
   if (!isOpen) return null;
 
   const resetForm = () => {
-    setTitle('');
-    setAuthor('');
-    setImageUrl('');
-    setIsbn('');
-    setQuestion('');
+    setTitle("");
+    setAuthor("");
+    setImageUrl("");
+    setIsbn("");
+    setQuestion("");
     setRating(null);
   };
 
@@ -45,7 +41,7 @@ export default function NewBookModal({
     setTitle(book.title);
     setAuthor(book.author);
     setImageUrl(book.image);
-    setIsbn(book.isbn || '');
+    setIsbn(book.isbn || "");
     setShowBookSearch(false);
   };
 
@@ -53,7 +49,7 @@ export default function NewBookModal({
     e.preventDefault();
 
     if (!isAuthenticated || !firebaseUser) {
-      showToast('Login required', 'warning');
+      showToast("Login required", "warning");
       return;
     }
 
@@ -61,56 +57,56 @@ export default function NewBookModal({
     let nickname = userProfile?.nickname;
     if (!nickname) {
       try {
-        const profileRef = doc(db, 'users', firebaseUser.uid);
+        const profileRef = doc(db, "users", firebaseUser.uid);
         const profileSnap = await getDoc(profileRef);
         nickname = profileSnap.exists() ? profileSnap.data()?.nickname : null;
       } catch (error) {
-        console.error('Error getting profile:', error);
+        console.error("Error getting profile:", error);
       }
     }
 
     if (!nickname) {
-      showToast('Please set your nickname first', 'warning');
+      showToast("Please set your nickname first", "warning");
       return;
     }
 
     const trimmedTitle = title.trim();
     const trimmedAuthor = author.trim();
     const trimmedQuestion = question.trim();
-    const cleanIsbn = isbn.trim().replace(/[-\s]/g, '');
+    const cleanIsbn = isbn.trim().replace(/[-\s]/g, "");
 
     // Validation
     if (!trimmedTitle || !trimmedAuthor) {
-      showToast('Please enter title and author', 'warning');
+      showToast("Please enter title and author", "warning");
       return;
     }
 
     if (trimmedTitle.length > 100) {
-      showToast('Title must be 100 characters or less', 'warning');
+      showToast("Title must be 100 characters or less", "warning");
       return;
     }
 
     if (trimmedAuthor.length > 100) {
-      showToast('Author must be 100 characters or less', 'warning');
+      showToast("Author must be 100 characters or less", "warning");
       return;
     }
 
     if (trimmedQuestion.length > 300) {
-      showToast('Question must be 300 characters or less', 'warning');
+      showToast("Question must be 300 characters or less", "warning");
       return;
     }
 
     // Check ISBN if provided (for duplicate detection)
     if (cleanIsbn) {
       try {
-        const q = query(collection(db, 'books'), where('ISBN', '==', cleanIsbn));
+        const q = query(collection(db, "books"), where("ISBN", "==", cleanIsbn));
         const snapshot = await getDocs(q);
         if (!snapshot.empty) {
-          showToast('This book is already registered', 'warning');
+          showToast("This book is already registered", "warning");
           return;
         }
       } catch (error) {
-        console.error('Error checking ISBN:', error);
+        console.error("Error checking ISBN:", error);
       }
     }
 
@@ -138,12 +134,12 @@ export default function NewBookModal({
           try {
             await createOrUpdateRating({ bookId, rating });
           } catch (ratingError) {
-            console.error('Failed to save rating:', ratingError);
+            console.error("Failed to save rating:", ratingError);
             // Book was created, just rating failed - still show success
           }
         }
 
-        showToast('Book registered successfully');
+        showToast("Book registered successfully");
         resetForm();
         onSuccess();
         onClose();
@@ -152,23 +148,23 @@ export default function NewBookModal({
       const errorCode = (error as { code?: string }).code;
       const errorMessage = (error as { message?: string }).message;
       switch (errorCode) {
-        case 'functions/unauthenticated':
-          showToast('Login required', 'warning');
+        case "functions/unauthenticated":
+          showToast("Login required", "warning");
           break;
-        case 'functions/permission-denied':
-          showToast('Login required to register books', 'warning');
+        case "functions/permission-denied":
+          showToast("Login required to register books", "warning");
           break;
-        case 'functions/invalid-argument':
-          showToast(errorMessage || 'Invalid input', 'warning');
+        case "functions/invalid-argument":
+          showToast(errorMessage || "Invalid input", "warning");
           break;
-        case 'functions/failed-precondition':
-          showToast(errorMessage || 'Please set your nickname', 'warning');
+        case "functions/failed-precondition":
+          showToast(errorMessage || "Please set your nickname", "warning");
           break;
-        case 'functions/already-exists':
-          showToast(errorMessage || 'Book already registered', 'warning');
+        case "functions/already-exists":
+          showToast(errorMessage || "Book already registered", "warning");
           break;
         default:
-          showToast('Server error', 'error');
+          showToast("Server error", "error");
       }
     } finally {
       setIsLoading(false);
@@ -199,22 +195,14 @@ export default function NewBookModal({
           <div className="modal-body">
             <form onSubmit={handleSubmit}>
               <div className="form-row">
-                <button
-                  type="button"
-                  className="btn btn-secondary btn-full"
-                  onClick={() => setShowBookSearch(true)}
-                >
+                <button type="button" className="btn btn-secondary btn-full" onClick={() => setShowBookSearch(true)}>
                   Search Books
                 </button>
               </div>
 
               {imageUrl && (
                 <div className="form-row">
-                  <img
-                    src={imageUrl}
-                    alt="Book cover"
-                    className="book-preview-image"
-                  />
+                  <img src={imageUrl} alt="Book cover" className="book-preview-image" />
                 </div>
               )}
 
@@ -265,7 +253,7 @@ export default function NewBookModal({
 
               <div className="form-group">
                 <label htmlFor="rating" className="form-label">
-                  How much do you recommend it? (Optional): {rating === null ? '-' : rating}
+                  How much do you recommend it? (Optional): {rating === null ? "-" : rating}
                 </label>
                 <input
                   type="range"
@@ -290,11 +278,7 @@ export default function NewBookModal({
                 >
                   Cancel
                 </button>
-                <button
-                  type="submit"
-                  className="btn btn-primary"
-                  disabled={isLoading}
-                >
+                <button type="submit" className="btn btn-primary" disabled={isLoading}>
                   Register
                 </button>
               </div>
@@ -304,12 +288,7 @@ export default function NewBookModal({
       </div>
 
       {/* Book Search Modal */}
-      <BookSearchModal
-        isOpen={showBookSearch}
-        onClose={() => setShowBookSearch(false)}
-        onSelect={handleBookSelect}
-        initialQuery={title}
-      />
+      <BookSearchModal isOpen={showBookSearch} onClose={() => setShowBookSearch(false)} onSelect={handleBookSelect} initialQuery={title} />
     </>
   );
 }
