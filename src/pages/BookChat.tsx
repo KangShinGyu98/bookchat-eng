@@ -37,6 +37,17 @@ export default function BookChat() {
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const handleRatingChangeDebounced = (value: number) => {
+    if (debounceRef.current) {
+      clearTimeout(debounceRef.current);
+    }
+    setRating(value);
+    debounceRef.current = setTimeout(() => {
+      handleRatingChange(value);
+    }, 180);
+  };
 
   // Redirect if no book ID
   useEffect(() => {
@@ -596,7 +607,14 @@ export default function BookChat() {
               </button>
               <div className="rating-menu">
                 <div className="rating-label">Do you recommend?</div>
-                <input type="range" min="0" max="5" step="1" value={rating} onChange={(e) => handleRatingChange(parseFloat(e.target.value))} />
+                <input
+                  type="range"
+                  min="0"
+                  max="5"
+                  step="1"
+                  value={rating}
+                  onChange={(e) => handleRatingChangeDebounced(parseFloat(e.target.value))}
+                />
                 <div className="rating-scale">
                   <span>No</span>
                   <span className="rating-value">{rating}</span>

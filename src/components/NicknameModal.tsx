@@ -1,9 +1,9 @@
-import { useState } from 'react';
-import { doc, getDoc } from 'firebase/firestore';
-import { db, setNickname } from '../firebase';
-import { useAuth } from '../contexts/AuthContext';
-import { useToast } from '../contexts/ToastContext';
-import './Modal.css';
+import { useState } from "react";
+import { doc, getDoc } from "firebase/firestore";
+import { db, setNickname } from "../firebase";
+import { useAuth } from "../contexts/AuthContext";
+import { useToast } from "../contexts/ToastContext";
+import "./Modal.css";
 
 interface NicknameModalProps {
   isOpen: boolean;
@@ -14,7 +14,7 @@ interface NicknameModalProps {
 export default function NicknameModal({ isOpen, onClose, onSuccess }: NicknameModalProps) {
   const { isAuthenticated, refreshProfile } = useAuth();
   const { showToast } = useToast();
-  const [nickname, setNicknameValue] = useState('');
+  const [nickname, setNicknameValue] = useState("");
   const [isLoading, setIsLoading] = useState(false);
 
   if (!isOpen) return null;
@@ -23,58 +23,58 @@ export default function NicknameModal({ isOpen, onClose, onSuccess }: NicknameMo
     e.preventDefault();
 
     if (!isAuthenticated) {
-      showToast('Login required', 'warning');
+      showToast("Login required", "warning");
       return;
     }
 
     const trimmedNickname = nickname.trim();
     if (!trimmedNickname) {
-      showToast('Please enter a nickname', 'warning');
+      showToast("Please enter a nickname", "warning");
       return;
     }
 
-    if (trimmedNickname.length > 50) {
-      showToast('Nickname must be 50 characters or less', 'warning');
+    if (trimmedNickname.length > 20) {
+      showToast("Nickname must be 20 characters or less", "warning");
       return;
     }
 
     // Check for duplicate nickname
     try {
-      const nicknameDocRef = doc(db, 'nicknames', trimmedNickname.toLowerCase());
+      const nicknameDocRef = doc(db, "nicknames", trimmedNickname.toLowerCase());
       const snap = await getDoc(nicknameDocRef);
       if (snap.exists()) {
-        showToast('This nickname is already in use', 'warning');
+        showToast("This nickname is already in use", "warning");
         return;
       }
     } catch (error) {
-      console.error('Error checking nickname:', error);
+      console.error("Error checking nickname:", error);
     }
 
     setIsLoading(true);
     try {
       const res = await setNickname({ nickname: trimmedNickname });
       if (res.data.ok) {
-        showToast('Nickname set successfully');
+        showToast("Nickname set successfully");
         await refreshProfile();
         onSuccess();
       }
     } catch (error: unknown) {
       const errorCode = (error as { code?: string }).code;
       switch (errorCode) {
-        case 'functions/unauthenticated':
-          showToast('Login required', 'warning');
+        case "functions/unauthenticated":
+          showToast("Login required", "warning");
           break;
-        case 'functions/permission-denied':
-          showToast('Login required to set nickname', 'warning');
+        case "functions/permission-denied":
+          showToast("Login required to set nickname", "warning");
           break;
-        case 'functions/invalid-argument':
-          showToast('Invalid nickname', 'warning');
+        case "functions/invalid-argument":
+          showToast("Invalid nickname", "warning");
           break;
-        case 'functions/already-exists':
-          showToast('This nickname is already in use', 'warning');
+        case "functions/already-exists":
+          showToast("This nickname is already in use", "warning");
           break;
         default:
-          showToast('Failed to set nickname', 'error');
+          showToast("Failed to set nickname", "error");
       }
     } finally {
       setIsLoading(false);
@@ -115,14 +115,10 @@ export default function NicknameModal({ isOpen, onClose, onSuccess }: NicknameMo
                 value={nickname}
                 onChange={(e) => setNicknameValue(e.target.value)}
                 required
-                maxLength={50}
+                maxLength={20}
               />
             </div>
-            <button
-              type="submit"
-              className="btn btn-primary btn-full"
-              disabled={isLoading}
-            >
+            <button type="submit" className="btn btn-primary btn-full" disabled={isLoading}>
               Set Nickname
             </button>
           </form>

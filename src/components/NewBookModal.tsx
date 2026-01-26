@@ -261,7 +261,7 @@ export default function NewBookModal({ isOpen, onClose, onSuccess }: NewBookModa
                   className="form-range"
                   min="0"
                   max="5"
-                  step="0.5"
+                  step="1"
                   value={rating ?? 0}
                   onChange={(e) => setRating(parseFloat(e.target.value))}
                 />

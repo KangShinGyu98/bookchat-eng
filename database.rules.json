@@ -11,7 +11,7 @@
               newData.hasChildren(['nickname','isAnonymous','joinedAt']) &&
 
               newData.child('nickname').isString() &&
-              newData.child('nickname').val().length <= 50 &&
+              newData.child('nickname').val().length <= 20 &&
 
               newData.child('isAnonymous').isBoolean() &&
 
