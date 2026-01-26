@@ -6,6 +6,7 @@ import {
   signInWithCredential,
   signOut,
   linkWithPopup,
+  getAdditionalUserInfo,
   GoogleAuthProvider,
   type User as FirebaseUser,
 } from "firebase/auth";
@@ -45,7 +46,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setUserProfile(null);
       }
     } catch (error) {
-      console.error("Error fetching user profile:", error);
       setUserProfile(null);
     }
   }, []);
@@ -66,9 +66,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // Auto sign in anonymously
         try {
           await signInAnonymously(auth);
-        } catch (error) {
-          console.error("Anonymous sign-in error:", error);
-        }
+        } catch (error) {}
         setUserProfile(null);
         setIsLoading(false);
         return;
@@ -107,17 +105,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // Google login
   const loginWithGoogle = useCallback(async (): Promise<FirebaseUser | null> => {
     const current = auth.currentUser;
-    console.log("Current user before Google login:", current);
     try {
       let result;
-      console.log("try start");
+      let isNewUser = false;
 
       if (current && current.isAnonymous) {
         try {
-          console.log("Linking anonymous account with Google credential");
           result = await linkWithPopup(current, googleProvider);
+          // Link succeeded - this is a new Google account being linked
+          isNewUser = true;
         } catch (linkError: any) {
-          console.error("Error linking anonymous account with Google:", linkError);
           const code = linkError?.code;
 
           if (code === "auth/credential-already-in-use") {
@@ -130,15 +127,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             await remove(anonUserRef);
 
             result = await signInWithCredential(auth, cred);
+            // User already exists (that's why link failed), no need to register
+            isNewUser = false;
           } else {
             throw linkError;
           }
         }
       } else {
         result = await signInWithPopup(auth, googleProvider);
+        // Check if this is a new user
+        const additionalInfo = getAdditionalUserInfo(result);
+        isNewUser = additionalInfo?.isNewUser === true;
       }
 
-      await registerUser();
+      // Only register user on first sign-up
+      if (isNewUser) {
+        await registerUser();
+      }
       return result?.user ?? null;
     } catch (error) {
       console.error("Google login error:", error);
@@ -147,7 +152,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       } catch {}
       throw error;
     }
-  }, [googleProvider, rtdb, registerUser]);
+  }, []);
 
   // Logout
   const logout = useCallback(async () => {
@@ -161,7 +166,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await signOut(auth);
       setUserProfile(null);
     } catch (error) {
-      console.error("Logout error:", error);
       throw error;
     }
   }, []);

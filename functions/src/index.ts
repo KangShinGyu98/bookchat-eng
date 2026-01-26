@@ -59,7 +59,46 @@ interface CallableContext {
 
 // Helper to normalize nickname
 function normalizeNickname(raw: string): string {
-  return (raw || "").trim().toLowerCase();
+  if (!raw) return "";
+
+  // 1. NFC normalization (combine decomposed characters)
+  let normalized = raw.normalize("NFC");
+
+  // 2. Convert full-width characters to half-width (e.g., Ａ → A, １ → 1)
+  normalized = normalized.replace(/[\uFF01-\uFF5E]/g, (ch) =>
+    String.fromCharCode(ch.charCodeAt(0) - 0xfee0),
+  );
+
+  // 3. Remove all whitespace (spaces, tabs, etc.)
+  normalized = normalized.replace(/\s+/g, "");
+
+  // 4. Remove emojis and special symbols
+  // Removes: emojis, variation selectors, combining marks, zero-width chars
+  normalized = normalized
+    .replace(/[\u200B-\u200D\uFEFF]/g, "") // zero-width chars
+    .replace(/[\uFE00-\uFE0F]/g, "") // variation selectors
+    .replace(/[\u{1F000}-\u{1FFFF}]/gu, "") // emojis block 1
+    .replace(/[\u{2600}-\u{26FF}]/gu, "") // misc symbols
+    .replace(/[\u{2700}-\u{27BF}]/gu, "") // dingbats
+    .replace(/[\u{1F300}-\u{1F9FF}]/gu, ""); // emojis block 2
+
+  // 5. Lowercase
+  normalized = normalized.toLowerCase();
+
+  return normalized;
+}
+
+// Validate nickname format (alphanumeric, Korean, Japanese, underscore only)
+function isValidNicknameFormat(nickname: string): boolean {
+  // Allow: letters (including Korean/Japanese), numbers, underscores
+  // Disallow: special characters, spaces, emojis
+  const validPattern = /^[\p{L}\p{N}_]+$/u;
+  return validPattern.test(nickname);
+}
+
+// Helper to get date string from Timestamp (YYYY-MM-DD format, UTC)
+function getDateStringFromTimestamp(timestamp: Timestamp): string {
+  return timestamp.toDate().toISOString().split("T")[0];
 }
 
 // ============================================
@@ -206,6 +245,11 @@ export const setNickname = onCall(
     const normalizedNickname = normalizeNickname(rawNickname);
     if (!normalizedNickname) {
       throw new HttpsError("invalid-argument", "Please enter a nickname.");
+    }
+
+    // Validate format (only letters, numbers, underscores allowed)
+    if (!isValidNicknameFormat(normalizedNickname)) {
+      throw new HttpsError("invalid-argument", "Nickname can only contain letters, numbers, and underscores.");
     }
 
     const userRef = db.collection("users").doc(uid);
@@ -687,6 +731,10 @@ export const sendMessage = onCall(
     const uid = auth.uid;
     const { bookId, text } = data || {};
 
+    if (!bookId || typeof bookId !== "string" || !bookId.trim()) {
+      throw new HttpsError("invalid-argument", "bookId required.");
+    }
+
     if (typeof text !== "string") {
       throw new HttpsError("invalid-argument", "Invalid message.");
     }
@@ -698,13 +746,21 @@ export const sendMessage = onCall(
     }
 
     try {
-      const userSnap = await db.collection("users").doc(uid).get();
+      const [userSnap, bookSnap] = await Promise.all([
+        db.collection("users").doc(uid).get(),
+        db.collection("books").doc(bookId).get(),
+      ]);
+
+      if (!bookSnap.exists) {
+        throw new HttpsError("not-found", "Book not found.");
+      }
+
       if (!userSnap.exists || !userSnap.data()?.nickname) {
         throw new HttpsError("failed-precondition", "Please set your nickname first.");
       }
       const nickname = userSnap.data()?.nickname;
 
-      await db.collection("books").doc(bookId!).collection("messages").add({
+      await db.collection("books").doc(bookId).collection("messages").add({
         text,
         senderUid: uid,
         senderName: nickname,
@@ -740,7 +796,8 @@ export const sendMainChatMessage = onCall(
 
     const uid = auth.uid;
     const { text } = data || {};
-    const roomDate = new Date().toISOString().split("T")[0];
+    const now = Timestamp.now();
+    const roomDate = getDateStringFromTimestamp(now);
 
     if (typeof text !== "string") {
       throw new HttpsError("invalid-argument", "Invalid message.");
@@ -761,7 +818,7 @@ export const sendMainChatMessage = onCall(
         text,
         senderUid: uid,
         senderName,
-        createdAt: Timestamp.now(),
+        createdAt: now,
       });
 
       return { ok: true };
