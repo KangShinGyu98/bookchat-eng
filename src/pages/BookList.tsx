@@ -1,63 +1,73 @@
-import { useState, useEffect, useCallback } from 'react';
-import { useSearchParams, Link } from 'react-router-dom';
-import { collection, getDocs } from 'firebase/firestore';
-import { db } from '../firebase';
-import { searchBooks } from '../services/algolia';
-import { useAuth } from '../contexts/AuthContext';
-import { useToast } from '../contexts/ToastContext';
-import Header from '../components/Header';
-import Pagination from '../components/Pagination';
-import Autocomplete from '../components/Autocomplete';
-import ChatWidget from '../components/ChatWidget';
-import NewBookModal from '../components/NewBookModal';
-import LoginModal from '../components/LoginModal';
-import type { Book, SearchCondition } from '../types';
-import './BookList.css';
+import { useState, useEffect, useCallback } from "react";
+import { useSearchParams, Link } from "react-router-dom";
+import { collection, getDocs } from "firebase/firestore";
+import { db } from "../firebase";
+import { searchBooks } from "../services/algolia";
+import { useAuth } from "../contexts/AuthContext";
+import { useToast } from "../contexts/ToastContext";
+import Header from "../components/Header";
+import Pagination from "../components/Pagination";
+import Autocomplete from "../components/Autocomplete";
+import ChatWidget from "../components/ChatWidget";
+import NewBookModal from "../components/NewBookModal";
+import LoginModal from "../components/LoginModal";
+import type { Book, SearchCondition } from "../types";
+import "./BookList.css";
 
 // Check if running locally (for emulator fallback)
-const USE_LOCAL =
-  typeof window !== 'undefined' &&
-  (window.location.hostname === 'localhost' ||
-    window.location.hostname === '127.0.0.1');
+const USE_LOCAL = typeof window !== "undefined" && (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1");
 
-// Format date from Firestore timestamp or number
+/**
+ * Formats a Firestore Timestamp, unix timestamp, or Date-like value
+ * into YYYY-MM-DD string.
+ *
+ * @param value
+ *  - Firestore Timestamp (has toDate())
+ *  - Unix timestamp (seconds or milliseconds)
+ *  - Date | string | number
+ *  - null / undefined
+ *
+ * @returns
+ *  - 'YYYY-MM-DD' if parsable
+ *  - '-' if invalid or empty
+ */
 function formatDate(value: unknown): string {
-  if (!value) return '-';
+  if (!value) return "-";
 
   // Firestore Timestamp
-  if (typeof value === 'object' && value !== null && 'toDate' in value) {
+  if (typeof value === "object" && value !== null && "toDate" in value) {
     const d = (value as { toDate: () => Date }).toDate();
-    return d.toISOString().split('T')[0];
+    return d.toISOString().split("T")[0];
   }
 
   // Unix timestamp (seconds)
-  if (typeof value === 'number') {
+  if (typeof value === "number") {
     const d = new Date(value > 1e12 ? value : value * 1000);
     if (!isNaN(d.getTime())) {
-      return d.toISOString().split('T')[0];
+      return d.toISOString().split("T")[0];
     }
   }
 
   // Try as Date
   const d = new Date(value as string | number);
   if (!isNaN(d.getTime())) {
-    return d.toISOString().split('T')[0];
+    return d.toISOString().split("T")[0];
   }
 
-  return '-';
+  return "-";
 }
 
 // Fallback to Firestore for emulator (no Algolia)
 async function getEmulatorBooks(): Promise<Book[]> {
   try {
-    const colRef = collection(db, 'books');
+    const colRef = collection(db, "books");
     const snap = await getDocs(colRef);
     return snap.docs.map((doc) => ({
       objectID: doc.id,
       ...doc.data(),
     })) as Book[];
   } catch (error) {
-    console.error('Error fetching from emulator:', error);
+    console.error("Error fetching from emulator:", error);
     return [];
   }
 }
@@ -68,13 +78,16 @@ export default function BookList() {
   const { showToast } = useToast();
 
   // Parse search params
-  const getSearchCondition = useCallback((): SearchCondition => ({
-    pageIndex: Number(searchParams.get('pageIndex')) || 1,
-    pageSize: Number(searchParams.get('pageSize')) || 15,
-    orderBy: (searchParams.get('orderBy') as SearchCondition['orderBy']) || 'recent',
-    searchFilter: (searchParams.get('searchFilter') as SearchCondition['searchFilter']) || 'all',
-    searchInput: searchParams.get('searchInput') || '',
-  }), [searchParams]);
+  const getSearchCondition = useCallback(
+    (): SearchCondition => ({
+      pageIndex: Number(searchParams.get("pageIndex")) || 1,
+      pageSize: Number(searchParams.get("pageSize")) || 15,
+      orderBy: (searchParams.get("orderBy") as SearchCondition["orderBy"]) || "recent",
+      searchFilter: (searchParams.get("searchFilter") as SearchCondition["searchFilter"]) || "all",
+      searchInput: searchParams.get("searchInput") || "",
+    }),
+    [searchParams],
+  );
 
   const [books, setBooks] = useState<Book[]>([]);
   const [totalPages, setTotalPages] = useState(1);
@@ -106,8 +119,8 @@ export default function BookList() {
         setTotalPages(result.nbPages);
       }
     } catch (error) {
-      console.error('Error fetching books:', error);
-      showToast('Failed to load books', 'error');
+      console.error("Error fetching books:", error);
+      showToast("Failed to load books", "error");
     } finally {
       setIsLoading(false);
     }
@@ -134,7 +147,7 @@ export default function BookList() {
   };
 
   // Handle order change
-  const handleOrderChange = (newOrderBy: SearchCondition['orderBy']) => {
+  const handleOrderChange = (newOrderBy: SearchCondition["orderBy"]) => {
     setOrderBy(newOrderBy);
     updateSearchParams({ orderBy: newOrderBy, pageIndex: 1 });
   };
@@ -152,8 +165,8 @@ export default function BookList() {
 
   // Handle autocomplete select
   const handleAutocompleteSelect = (book: Book) => {
-    setSearchInput(book.title || '');
-    updateSearchParams({ searchInput: book.title || '', pageIndex: 1 });
+    setSearchInput(book.title || "");
+    updateSearchParams({ searchInput: book.title || "", pageIndex: 1 });
   };
 
   // Update URL search params
@@ -163,11 +176,11 @@ export default function BookList() {
 
     const merged = { ...current, ...updates };
 
-    if (merged.searchInput) newParams.set('searchInput', merged.searchInput);
-    if (merged.searchFilter !== 'all') newParams.set('searchFilter', merged.searchFilter);
-    if (merged.orderBy !== 'recent') newParams.set('orderBy', merged.orderBy);
-    if (merged.pageSize !== 15) newParams.set('pageSize', String(merged.pageSize));
-    if (merged.pageIndex !== 1) newParams.set('pageIndex', String(merged.pageIndex));
+    if (merged.searchInput) newParams.set("searchInput", merged.searchInput);
+    if (merged.searchFilter !== "all") newParams.set("searchFilter", merged.searchFilter);
+    if (merged.orderBy !== "recent") newParams.set("orderBy", merged.orderBy);
+    if (merged.pageSize !== 15) newParams.set("pageSize", String(merged.pageSize));
+    if (merged.pageIndex !== 1) newParams.set("pageIndex", String(merged.pageIndex));
 
     setSearchParams(newParams);
   };
@@ -177,7 +190,7 @@ export default function BookList() {
     if (isAuthenticated) {
       setShowNewBookModal(true);
     } else {
-      showToast('Login required', 'warning');
+      showToast("Login required", "warning");
       setShowLoginModal(true);
     }
   };
@@ -194,7 +207,7 @@ export default function BookList() {
               <select
                 className="search-filter-select"
                 value={searchFilter}
-                onChange={(e) => setSearchFilter(e.target.value as SearchCondition['searchFilter'])}
+                onChange={(e) => setSearchFilter(e.target.value as SearchCondition["searchFilter"])}
               >
                 <option value="all">All</option>
                 <option value="title">Title</option>
@@ -202,12 +215,7 @@ export default function BookList() {
                 <option value="writer">Creator</option>
               </select>
 
-              <Autocomplete
-                value={searchInput}
-                onChange={setSearchInput}
-                onSelect={handleAutocompleteSelect}
-                placeholder="Search books..."
-              />
+              <Autocomplete value={searchInput} onChange={setSearchInput} onSelect={handleAutocompleteSelect} placeholder="Search books..." />
 
               <button type="submit" className="btn btn-primary">
                 Search
@@ -216,22 +224,14 @@ export default function BookList() {
           </form>
 
           <div className="filter-group">
-            <select
-              className="order-select"
-              value={orderBy}
-              onChange={(e) => handleOrderChange(e.target.value as SearchCondition['orderBy'])}
-            >
+            <select className="order-select" value={orderBy} onChange={(e) => handleOrderChange(e.target.value as SearchCondition["orderBy"])}>
               <option value="recent">Recent</option>
               <option value="rank">Rating</option>
               <option value="memberCount">Members</option>
               <option value="lastMessagedAt">Activity</option>
             </select>
 
-            <select
-              className="page-size-select"
-              value={pageSize}
-              onChange={(e) => handlePageSizeChange(Number(e.target.value))}
-            >
+            <select className="page-size-select" value={pageSize} onChange={(e) => handlePageSizeChange(Number(e.target.value))}>
               <option value={15}>15</option>
               <option value={30}>30</option>
               <option value={50}>50</option>
@@ -266,16 +266,12 @@ export default function BookList() {
               <tbody>
                 {books.map((book) => (
                   <tr key={book.objectID}>
-                    <td className="col-rating">
-                      {typeof book.ratingAvg === 'number' ? book.ratingAvg.toFixed(1) : '-'}
-                    </td>
+                    <td className="col-rating">{typeof book.ratingAvg === "number" ? book.ratingAvg.toFixed(1) : "-"}</td>
                     <td className="col-title">
-                      <Link to={`/chat?book=${encodeURIComponent(book.objectID || '')}`}>
-                        {book.title || '-'}
-                      </Link>
+                      <Link to={`/chat?book=${encodeURIComponent(book.objectID || "")}`}>{book.title || "-"}</Link>
                     </td>
-                    <td className="col-author">{book.author || '-'}</td>
-                    <td className="col-creator">{book.createdByName || '-'}</td>
+                    <td className="col-author">{book.author || "-"}</td>
+                    <td className="col-creator">{book.createdByName || "-"}</td>
                     <td className="col-date">{formatDate(book.createdAt)}</td>
                     <td className="col-subscribers">{book.subscribedMembers ?? 0}</td>
                   </tr>
@@ -287,11 +283,7 @@ export default function BookList() {
 
         {/* Pagination */}
         {!isLoading && totalPages > 1 && (
-          <Pagination
-            currentPage={getSearchCondition().pageIndex}
-            totalPages={totalPages}
-            onPageChange={handlePageChange}
-          />
+          <Pagination currentPage={getSearchCondition().pageIndex} totalPages={totalPages} onPageChange={handlePageChange} />
         )}
       </main>
 
@@ -299,11 +291,7 @@ export default function BookList() {
       <ChatWidget />
 
       {/* Modals */}
-      <NewBookModal
-        isOpen={showNewBookModal}
-        onClose={() => setShowNewBookModal(false)}
-        onSuccess={fetchBooks}
-      />
+      <NewBookModal isOpen={showNewBookModal} onClose={() => setShowNewBookModal(false)} onSuccess={fetchBooks} />
 
       <LoginModal
         isOpen={showLoginModal}

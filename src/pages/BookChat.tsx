@@ -12,6 +12,7 @@ import {
   limit,
   writeBatch,
   updateDoc,
+  deleteDoc,
 } from 'firebase/firestore';
 import {
   ref,
@@ -54,6 +55,7 @@ export default function BookChat() {
   const [onlineCount, setOnlineCount] = useState(0);
   const [subscribedCount, setSubscribedCount] = useState(0);
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
+  const [carouselDirection, setCarouselDirection] = useState<'left' | 'right' | null>(null);
   const [showLoginModal, setShowLoginModal] = useState(false);
   const [showQuestionModal, setShowQuestionModal] = useState(false);
   const [newQuestionText, setNewQuestionText] = useState('');
@@ -497,6 +499,40 @@ export default function BookChat() {
     }
   };
 
+  // Handle question delete
+  const handleDeleteQuestion = async (questionId: string) => {
+    if (!bookId) return;
+
+    // Optimistically remove from UI
+    setUserQuestions((prev) => prev.filter((q) => q.id !== questionId));
+
+    try {
+      await deleteDoc(doc(db, 'books', bookId, 'questions', questionId));
+      showToast('Question deleted');
+
+      // Refresh carousel questions
+      const snap = await getDocs(collection(db, 'books', bookId, 'questions'));
+      const qs = snap.docs.map((d) => ({ id: d.id, ...d.data() })) as Question[];
+      setQuestions(qs);
+
+      // Reset carousel index if needed
+      if (currentQuestionIndex >= qs.length && qs.length > 0) {
+        setCurrentQuestionIndex(qs.length - 1);
+      }
+    } catch (error) {
+      console.error('Error deleting question:', error);
+      showToast('Failed to delete question', 'error');
+
+      // Restore user questions on error
+      if (firebaseUser) {
+        const questionsRef = collection(db, 'books', bookId, 'questions');
+        const q = query(questionsRef, where('createdByUid', '==', firebaseUser.uid));
+        const mySnap = await getDocs(q);
+        setUserQuestions(mySnap.docs.map((d) => ({ id: d.id, ...d.data() })) as Question[]);
+      }
+    }
+  };
+
   // Handle textarea auto-resize
   const handleTextareaInput = () => {
     if (textareaRef.current) {
@@ -536,96 +572,126 @@ export default function BookChat() {
       <Header />
 
       <main className="main-container">
-        {/* Book Info */}
-        <div className="book-info">
-          <h1 className="book-title">{book.title}</h1>
-          <div className="book-meta">
-            {book.author || '-'} · Rating {book.ratingAvg ?? '-'} ·{' '}
-            {formatDate(book.createdAt)}
-          </div>
-          <div className="book-stats">
-            Online {onlineCount}/{subscribedCount}
-          </div>
-        </div>
-
-        {/* Question Carousel */}
-        <div className="question-carousel">
-          {questions.length === 0 ? (
-            <div className="question-empty">
-              No questions yet. Add the first one!
-            </div>
-          ) : (
-            <>
-              <button
-                className="carousel-btn carousel-prev"
-                onClick={() =>
-                  setCurrentQuestionIndex((prev) =>
-                    prev > 0 ? prev - 1 : questions.length - 1
-                  )
-                }
-              >
-                &#8249;
-              </button>
-              <div className="question-text">
-                "{questions[currentQuestionIndex]?.text}"
-              </div>
-              <button
-                className="carousel-btn carousel-next"
-                onClick={() =>
-                  setCurrentQuestionIndex((prev) =>
-                    prev < questions.length - 1 ? prev + 1 : 0
-                  )
-                }
-              >
-                &#8250;
-              </button>
-            </>
-          )}
-        </div>
-
-        {/* Actions Bar */}
-        <div className="actions-bar">
-          <button
-            className={`subscribe-btn ${subscribeState === 'subscribe' ? 'subscribed' : ''}`}
-            onClick={handleSubscribeToggle}
-          >
-            {subscribeState === 'subscribe' ? '✓ Subscribed' : '+ Subscribe'}
-          </button>
-
-          <div className="rating-dropdown">
-            <button className="rating-btn">
-              Rating: {rating}
-            </button>
-            <div className="rating-menu">
-              <input
-                type="range"
-                min="0"
-                max="5"
-                step="0.5"
-                value={rating}
-                onChange={(e) => handleRatingChange(parseFloat(e.target.value))}
-              />
-              <span>{rating}</span>
+        {/* Header Row: Book Info on left, Actions on right bottom */}
+        <div className="book-header">
+          <div className="book-info">
+            <h1 className="book-title">{book.title}</h1>
+            <div className="book-meta">
+              {book.author || '-'} · Recommend {book.ratingAvg ?? '-'} ·{' '}
+              {formatDate(book.createdAt)}
+              <span className="book-stats">
+                {' '}· Online {onlineCount}/{subscribedCount}
+              </span>
             </div>
           </div>
 
-          <button className="question-btn" onClick={handleOpenQuestionModal}>
-            + Question
-          </button>
-
+          {/* Actions Bar - aligned to bottom right */}
+          <div className="actions-bar">
           <label className="auto-subscribe-toggle">
+            <span>Auto-subscribe</span>
             <input
               type="checkbox"
+              className="toggle-switch"
               checked={autoSubscribe}
               onChange={handleAutoSubscribeToggle}
               disabled={!isAuthenticated}
             />
-            <span>Auto-subscribe</span>
           </label>
+
+          <button
+            className={`action-btn subscribe-btn ${subscribeState === 'subscribe' ? 'subscribed' : ''}`}
+            onClick={handleSubscribeToggle}
+          >
+            {subscribeState === 'subscribe' ? (
+              <>
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16">
+                  <path d="M12.736 3.97a.733.733 0 0 1 1.047 0c.286.289.29.756.01 1.05L7.88 12.01a.733.733 0 0 1-1.065.02L3.217 8.384a.757.757 0 0 1 0-1.06.733.733 0 0 1 1.047 0l3.052 3.093 5.4-6.425z"/>
+                </svg>
+                <span>Subscribed</span>
+              </>
+            ) : (
+              <>
+                <span>+</span>
+                <span>Subscribe</span>
+              </>
+            )}
+          </button>
+
+          <button className="action-btn question-btn" onClick={handleOpenQuestionModal}>
+            + Question
+          </button>
+
+          <div className="rating-dropdown">
+            <button className="action-btn rating-btn">
+              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16">
+                <path fillRule="evenodd" d="M2.854 15.854A.5.5 0 0 1 2 15.5V14H.5a.5.5 0 0 1-.354-.854l1.5-1.5A.5.5 0 0 1 2 11.5h1.793l.53-.53c-.771-.802-1.328-1.58-1.704-2.32-.798-1.575-.775-2.996-.213-4.092C3.426 2.565 6.18 1.809 8 3.233c1.25-.98 2.944-.928 4.212-.152L13.292 2 12.147.854A.5.5 0 0 1 12.5 0h3a.5.5 0 0 1 .5.5v3a.5.5 0 0 1-.854.354L14 2.707l-1.006 1.006c.236.248.44.531.6.845.562 1.096.585 2.517-.213 4.092-.793 1.563-2.395 3.288-5.105 5.08L8 13.912l-.276-.182a22 22 0 0 1-2.685-2.062l-.539.54V14a.5.5 0 0 1-.146.354zm2.893-4.894A20.4 20.4 0 0 0 8 12.71c2.456-1.666 3.827-3.207 4.489-4.512.679-1.34.607-2.42.215-3.185-.817-1.595-3.087-2.054-4.346-.761L8 4.62l-.358-.368c-1.259-1.293-3.53-.834-4.346.761-.392.766-.464 1.845.215 3.185.323.636.815 1.33 1.519 2.065l1.866-1.867a.5.5 0 1 1 .708.708z"/>
+              </svg>
+              <span>Recommend</span>
+            </button>
+            <div className="rating-menu">
+              <div className="rating-label">Do you recommend?</div>
+              <input
+                type="range"
+                min="0"
+                max="5"
+                step="1"
+                value={rating}
+                onChange={(e) => handleRatingChange(parseFloat(e.target.value))}
+              />
+              <div className="rating-scale">
+                <span>No</span>
+                <span className="rating-value">{rating}</span>
+                <span>Yes</span>
+              </div>
+            </div>
+          </div>
+          </div>
         </div>
 
-        {/* Chat Card */}
+        {/* Chat Card with Carousel inside */}
         <div className="chat-card">
+          {/* Question Carousel inside chat card */}
+          <div className="question-carousel">
+            {questions.length === 0 ? (
+              <div className="question-empty">
+                No questions yet. Add the first one!
+              </div>
+            ) : (
+              <>
+                <button
+                  className="carousel-btn carousel-prev"
+                  onClick={() => {
+                    setCarouselDirection('left');
+                    setCurrentQuestionIndex((prev) =>
+                      prev > 0 ? prev - 1 : questions.length - 1
+                    );
+                  }}
+                >
+                  &#8249;
+                </button>
+                <div className="question-slider">
+                  <div
+                    key={currentQuestionIndex}
+                    className={`question-text ${carouselDirection === 'left' ? 'slide-from-left' : carouselDirection === 'right' ? 'slide-from-right' : ''}`}
+                  >
+                    "{questions[currentQuestionIndex]?.text}"
+                  </div>
+                </div>
+                <button
+                  className="carousel-btn carousel-next"
+                  onClick={() => {
+                    setCarouselDirection('right');
+                    setCurrentQuestionIndex((prev) =>
+                      prev < questions.length - 1 ? prev + 1 : 0
+                    );
+                  }}
+                >
+                  &#8250;
+                </button>
+              </>
+            )}
+          </div>
+
           <div className="chat-messages">
             {messages.map((msg) => {
               const isMe = firebaseUser && msg.senderUid === firebaseUser.uid;
@@ -701,6 +767,14 @@ export default function BookChat() {
                 {userQuestions.map((q) => (
                   <div key={q.id} className="user-question-item">
                     <span>{q.text}</span>
+                    <button
+                      type="button"
+                      className="question-delete-btn"
+                      onClick={() => q.id && handleDeleteQuestion(q.id)}
+                      aria-label="Delete question"
+                    >
+                      &times;
+                    </button>
                   </div>
                 ))}
               </div>

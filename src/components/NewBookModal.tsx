@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { collection, query, where, getDocs, doc, getDoc } from 'firebase/firestore';
-import { db, createBook } from '../firebase';
+import { db, createBook, createOrUpdateRating } from '../firebase';
 import { useAuth } from '../contexts/AuthContext';
 import { useToast } from '../contexts/ToastContext';
 import BookSearchModal from './BookSearchModal';
@@ -26,10 +26,9 @@ export default function NewBookModal({
   const [imageUrl, setImageUrl] = useState('');
   const [isbn, setIsbn] = useState('');
   const [question, setQuestion] = useState('');
-  const [rating, setRating] = useState(3);
+  const [rating, setRating] = useState<number | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [showBookSearch, setShowBookSearch] = useState(false);
-  const [showIsbnWarning, setShowIsbnWarning] = useState(false);
 
   if (!isOpen) return null;
 
@@ -39,7 +38,7 @@ export default function NewBookModal({
     setImageUrl('');
     setIsbn('');
     setQuestion('');
-    setRating(3);
+    setRating(null);
   };
 
   const handleBookSelect = (book: NaverBookItem) => {
@@ -101,7 +100,7 @@ export default function NewBookModal({
       return;
     }
 
-    // Check ISBN if provided
+    // Check ISBN if provided (for duplicate detection)
     if (cleanIsbn) {
       try {
         const q = query(collection(db, 'books'), where('ISBN', '==', cleanIsbn));
@@ -113,10 +112,6 @@ export default function NewBookModal({
       } catch (error) {
         console.error('Error checking ISBN:', error);
       }
-    } else {
-      // Show warning modal if no ISBN
-      setShowIsbnWarning(true);
-      return;
     }
 
     await submitBook(nickname, cleanIsbn);
@@ -128,7 +123,6 @@ export default function NewBookModal({
       const payload = {
         title: title.trim(),
         author: author.trim(),
-        rating,
         imageUrl: imageUrl.trim(),
         question: question.trim(),
         createdByName: nickname,
@@ -137,6 +131,18 @@ export default function NewBookModal({
 
       const res = await createBook(payload);
       if (res.data?.ok) {
+        const bookId = res.data.id;
+
+        // Save rating separately if user selected one
+        if (rating !== null && bookId) {
+          try {
+            await createOrUpdateRating({ bookId, rating });
+          } catch (ratingError) {
+            console.error('Failed to save rating:', ratingError);
+            // Book was created, just rating failed - still show success
+          }
+        }
+
         showToast('Book registered successfully');
         resetForm();
         onSuccess();
@@ -166,14 +172,6 @@ export default function NewBookModal({
       }
     } finally {
       setIsLoading(false);
-    }
-  };
-
-  const handleIsbnWarningConfirm = async () => {
-    setShowIsbnWarning(false);
-    const nickname = userProfile?.nickname;
-    if (nickname) {
-      await submitBook(nickname, '');
     }
   };
 
@@ -251,22 +249,8 @@ export default function NewBookModal({
               </div>
 
               <div className="form-group">
-                <label htmlFor="isbn" className="form-label">
-                  ISBN
-                </label>
-                <input
-                  type="text"
-                  id="isbn"
-                  className="form-input"
-                  value={isbn}
-                  onChange={(e) => setIsbn(e.target.value)}
-                  placeholder="Optional"
-                />
-              </div>
-
-              <div className="form-group">
                 <label htmlFor="question" className="form-label">
-                  Discussion Question
+                  Discussion Question (Optional)
                 </label>
                 <textarea
                   id="question"
@@ -281,7 +265,7 @@ export default function NewBookModal({
 
               <div className="form-group">
                 <label htmlFor="rating" className="form-label">
-                  Your Rating: {rating}
+                  How much do you recommend it? (Optional): {rating === null ? '-' : rating}
                 </label>
                 <input
                   type="range"
@@ -290,7 +274,7 @@ export default function NewBookModal({
                   min="0"
                   max="5"
                   step="0.5"
-                  value={rating}
+                  value={rating ?? 0}
                   onChange={(e) => setRating(parseFloat(e.target.value))}
                 />
               </div>
@@ -326,34 +310,6 @@ export default function NewBookModal({
         onSelect={handleBookSelect}
         initialQuery={title}
       />
-
-      {/* ISBN Warning Modal */}
-      {showIsbnWarning && (
-        <div className="modal-backdrop" onClick={() => setShowIsbnWarning(false)}>
-          <div className="modal-container modal-small">
-            <div className="modal-header">
-              <h2 className="modal-title">No ISBN</h2>
-            </div>
-            <div className="modal-body">
-              <p>No ISBN provided. Continue anyway?</p>
-              <div className="form-actions">
-                <button
-                  className="btn btn-secondary"
-                  onClick={() => setShowIsbnWarning(false)}
-                >
-                  Cancel
-                </button>
-                <button
-                  className="btn btn-primary"
-                  onClick={handleIsbnWarningConfirm}
-                >
-                  Continue
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
     </>
   );
 }

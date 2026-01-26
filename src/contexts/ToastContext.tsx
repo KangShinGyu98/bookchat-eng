@@ -3,6 +3,8 @@ import {
   useContext,
   useState,
   useCallback,
+  useEffect,
+  useRef,
   type ReactNode,
 } from 'react';
 import type { ToastMessage, ToastType } from '../types';
@@ -15,19 +17,16 @@ interface ToastContextType {
 
 const ToastContext = createContext<ToastContextType | null>(null);
 
+const TOAST_DURATION = 2500;
+
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
   const showToast = useCallback((message: string, type: ToastType = 'info') => {
-    const id = `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+    const id = `${Date.now()}-${Math.random().toString(36).substring(2, 11)}`;
     const newToast: ToastMessage = { id, message, type };
 
     setToasts((prev) => [...prev, newToast]);
-
-    // Auto-remove after 2.5 seconds
-    setTimeout(() => {
-      setToasts((prev) => prev.filter((t) => t.id !== id));
-    }, 2500);
   }, []);
 
   const removeToast = useCallback((id: string) => {
@@ -79,13 +78,48 @@ function Toast({
   toast: ToastMessage;
   onRemove: (id: string) => void;
 }) {
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const removedRef = useRef(false);
+
+  useEffect(() => {
+    // Set up auto-dismiss timer
+    timerRef.current = setTimeout(() => {
+      if (!removedRef.current) {
+        removedRef.current = true;
+        onRemove(toast.id);
+      }
+    }, TOAST_DURATION);
+
+    // Cleanup on unmount
+    return () => {
+      if (timerRef.current) {
+        clearTimeout(timerRef.current);
+        timerRef.current = null;
+      }
+    };
+  }, [toast.id, onRemove]);
+
+  const handleClose = () => {
+    // Prevent double removal
+    if (removedRef.current) return;
+    removedRef.current = true;
+
+    // Clear the auto-dismiss timer
+    if (timerRef.current) {
+      clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+
+    onRemove(toast.id);
+  };
+
   return (
     <div className={`toast toast-${toast.type}`}>
       <div className="toast-content">
         <span className="toast-message">{toast.message}</span>
         <button
           className="toast-close"
-          onClick={() => onRemove(toast.id)}
+          onClick={handleClose}
           aria-label="Close"
         >
           &times;

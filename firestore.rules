@@ -12,11 +12,11 @@ service cloud.firestore {
 			allow update: if request.auth != null
                 && request.auth.uid == uid
                 && request.resource.data.diff(resource.data)
-                     .changedKeys().hasOnly(['autoSubscribe', 'notification'])
+                     .changedKeys().hasOnly(['autoSubscribe', 'notificationSetting'])
                 && ( !request.resource.data.diff(resource.data).changedKeys().hasAny(['autoSubscribe'])
                      || request.resource.data.autoSubscribe is bool )
-                && ( !request.resource.data.diff(resource.data).changedKeys().hasAny(['notification'])
-                     || request.resource.data.notification is bool );
+                && ( !request.resource.data.diff(resource.data).changedKeys().hasAny(['notificationSetting'])
+                     || request.resource.data.notificationSetting is bool );
     	allow delete: if false;
 
       match /notifications/{notificationId} {
