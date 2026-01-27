@@ -7,12 +7,12 @@ A solo-developed book discussion web application (Global Version).
 - **Frontend:** React, TypeScript, Vite
 - **Backend:** Firebase (Firestore, Realtime Database, Cloud Functions, Authentication)
 - **Search:** Algolia InstantSearch
-- **External API:** Naver Book API
+- **External API:** Google Books API
 - **Deployment:** Firebase Hosting
 
 ## Key Features
 
-- Book search and registration (Naver Book API integration)
+- Book search and registration (Google Books API integration)
 - Discussion questions per book (up to 3 per user)
 - Real-time chat
 - Book subscription and rating

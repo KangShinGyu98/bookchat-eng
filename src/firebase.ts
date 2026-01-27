@@ -125,9 +125,7 @@ export const sendMainChatMessage = httpsCallable<
 >(functions, "sendMainChatMessage");
 
 // Book search API (Google Books)
-// Note: Function name kept as 'callNaverBooksApi' for backward compatibility
-// Backend now uses Google Books API
-export const callNaverBooksApi = httpsCallable<
+export const searchGoogleBooks = httpsCallable<
   {
     query: string;
   },
@@ -140,7 +138,7 @@ export const callNaverBooksApi = httpsCallable<
       publisher: string;
     }>;
   }
->(functions, "callNaverBooksApi");
+>(functions, "searchGoogleBooks");
 
 // ============================================
 // Firestore Direct Queries

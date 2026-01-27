@@ -119,9 +119,8 @@ interface GoogleBooksVolumeItem {
 
 /**
  * Search books using Google Books API
- * Returns data in the same format as the old Naver API for frontend compatibility
  */
-export const callNaverBooksApi = onCall(
+export const searchGoogleBooks = onCall(
   {
     region: FUNCTIONS_REGION,
     secrets: [GOOGLE_BOOKS_API_KEY],
@@ -193,7 +192,7 @@ export const callNaverBooksApi = onCall(
       return { items };
     } catch (e) {
       if (e instanceof HttpsError) throw e;
-      logger.error("callNaverBooksApi (Google Books) error", e);
+      logger.error("searchGoogleBooks error", e);
       throw new HttpsError("internal", "Book search failed.");
     }
   },

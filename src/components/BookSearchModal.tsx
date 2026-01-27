@@ -1,13 +1,13 @@
 import { useState } from 'react';
-import { callNaverBooksApi } from '../firebase';
+import { searchGoogleBooks } from '../firebase';
 import { useToast } from '../contexts/ToastContext';
-import type { NaverBookItem } from '../types';
+import type { GoogleBookItem } from '../types';
 import './Modal.css';
 
 interface BookSearchModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSelect: (book: NaverBookItem) => void;
+  onSelect: (book: GoogleBookItem) => void;
   initialQuery?: string;
 }
 
@@ -24,7 +24,7 @@ export default function BookSearchModal({
 }: BookSearchModalProps) {
   const { showToast } = useToast();
   const [query, setQuery] = useState(initialQuery);
-  const [results, setResults] = useState<NaverBookItem[]>([]);
+  const [results, setResults] = useState<GoogleBookItem[]>([]);
   const [isLoading, setIsLoading] = useState(false);
 
   if (!isOpen) return null;
@@ -43,7 +43,7 @@ export default function BookSearchModal({
 
     setIsLoading(true);
     try {
-      const res = await callNaverBooksApi({ query: trimmedQuery });
+      const res = await searchGoogleBooks({ query: trimmedQuery });
       const items = (res.data.items || []).map((item) => ({
         ...item,
         title: stripTags(item.title || ''),
@@ -80,7 +80,7 @@ export default function BookSearchModal({
     }
   };
 
-  const handleSelect = (item: NaverBookItem) => {
+  const handleSelect = (item: GoogleBookItem) => {
     onSelect(item);
     showToast('Book selected');
     onClose();

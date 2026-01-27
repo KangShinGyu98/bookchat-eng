@@ -4,7 +4,7 @@ import { db, createBook, createOrUpdateRating, getBookById } from "../firebase";
 import { useAuth } from "../contexts/AuthContext";
 import { useToast } from "../contexts/ToastContext";
 import BookSearchModal from "./BookSearchModal";
-import type { NaverBookItem, Book } from "../types";
+import type { GoogleBookItem, Book } from "../types";
 import "./Modal.css";
 
 interface NewBookModalProps {
@@ -37,7 +37,7 @@ export default function NewBookModal({ isOpen, onClose, onSuccess }: NewBookModa
     setRating(null);
   };
 
-  const handleBookSelect = (book: NaverBookItem) => {
+  const handleBookSelect = (book: GoogleBookItem) => {
     setTitle(book.title);
     setAuthor(book.author);
     setImageUrl(book.image);
