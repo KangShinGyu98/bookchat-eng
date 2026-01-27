@@ -128,6 +128,8 @@ export const sendMainChatMessage = httpsCallable<
 export const searchGoogleBooks = httpsCallable<
   {
     query: string;
+    mode: "title" | "author";
+    startIndex?: number;
   },
   {
     items: Array<{
@@ -137,6 +139,9 @@ export const searchGoogleBooks = httpsCallable<
       isbn: string;
       publisher: string;
     }>;
+    totalItems: number;
+    startIndex: number;
+    pageSize: number;
   }
 >(functions, "searchGoogleBooks");
 

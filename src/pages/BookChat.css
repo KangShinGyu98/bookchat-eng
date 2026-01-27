@@ -331,28 +331,43 @@
   gap: 0.75rem;
 }
 
-.chat-message {
+/* Message wrapper for positioning */
+.chat-message-wrapper {
+  display: flex;
+  flex-direction: column;
   max-width: 70%;
+}
+
+.chat-message-wrapper-me {
+  align-self: flex-end;
+  align-items: flex-end;
+}
+
+.chat-message-wrapper-other {
+  align-self: flex-start;
+  align-items: flex-start;
+}
+
+.chat-message {
   padding: 0.75rem 1rem;
   border-radius: var(--radius-md);
   word-break: break-word;
 }
 
 .chat-message-me {
-  align-self: flex-end;
   background-color: var(--color-info);
-  text-align: right;
 }
 
 .chat-message-other {
-  align-self: flex-start;
   background-color: var(--color-secondary);
 }
 
-.chat-message-sender {
+/* Header with time and nickname above bubble */
+.chat-message-header {
   font-size: 0.75rem;
   color: var(--color-text-muted);
   margin-bottom: 0.25rem;
+  padding: 0 0.25rem;
 }
 
 .chat-message-text {

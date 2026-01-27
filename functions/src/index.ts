@@ -99,6 +99,9 @@ function getDateStringFromTimestamp(timestamp: Timestamp): string {
 // GOOGLE BOOKS API
 // ============================================
 
+// Search mode type
+type SearchMode = "title" | "author";
+
 // Google Books API volume item type
 interface GoogleBooksVolumeItem {
   id: string;
@@ -118,7 +121,28 @@ interface GoogleBooksVolumeItem {
 }
 
 /**
+ * Build Google Books API query string based on search mode
+ * @param {string} query - The search query string
+ * @param {SearchMode} mode - The search mode (title or author)
+ * @return {string} The formatted Google Books API query string
+ */
+function buildGoogleBooksQuery(query: string, mode: SearchMode): string {
+  // Escape quotes in query for phrase matching
+  const phrase = query.replace(/"/g, '\\"');
+
+  switch (mode) {
+  case "title":
+    return `intitle:"${phrase}"`;
+  case "author":
+    return `inauthor:"${phrase}"`;
+  default:
+    return `intitle:"${phrase}"`;
+  }
+}
+
+/**
  * Search books using Google Books API
+ * Supports pagination with startIndex and search mode selection
  */
 export const searchGoogleBooks = onCall(
   {
@@ -127,7 +151,10 @@ export const searchGoogleBooks = onCall(
     enforceAppCheck: !isEmulator,
   },
   async (request) => {
-    const { data, auth } = request as { data: { query?: string }; auth: CallableContext["auth"] };
+    const { data, auth } = request as {
+      data: { query?: string; mode?: SearchMode; startIndex?: number };
+      auth: CallableContext["auth"];
+    };
 
     // Auth check
     if (!auth) {
@@ -146,9 +173,21 @@ export const searchGoogleBooks = onCall(
       throw new HttpsError("invalid-argument", "Search query max 50 characters.");
     }
 
+    // Validate mode (default to "title")
+    const mode: SearchMode = ["title", "author"].includes(data?.mode || "") ? (data.mode as SearchMode) : "title";
+
+    // Validate startIndex (default to 0)
+    const startIndex = Math.max(0, Math.floor(Number(data?.startIndex) || 0));
+
+    const PAGE_SIZE = 40;
+
     try {
       const apiKey = GOOGLE_BOOKS_API_KEY.value();
-      const url = `https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(query)}&maxResults=10&key=${apiKey}`;
+      const q = buildGoogleBooksQuery(String(query).trim(), mode);
+
+      const url = `https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(
+        q,
+      )}&langRestrict=en&printType=books&maxResults=${PAGE_SIZE}&startIndex=${startIndex}&key=${apiKey}`;
 
       const response = await fetch(url);
       const bodyText = await response.text();
@@ -157,15 +196,16 @@ export const searchGoogleBooks = onCall(
       try {
         json = JSON.parse(bodyText);
       } catch {
+        logger.error("Google Books response parse failed", { body: bodyText.slice(0, 500) });
         throw new HttpsError("internal", "Google Books response parse failed.");
       }
 
       if (!response.ok) {
-        logger.error("Google Books API error", { status: response.status, body: bodyText });
+        logger.error("Google Books API error", { status: response.status, body: bodyText.slice(0, 500) });
         throw new HttpsError("internal", `Google Books API error: ${response.status}`);
       }
 
-      // Transform Google Books response to match existing frontend format
+      // Transform Google Books response to match frontend format
       const items = (json.items || []).map((item: GoogleBooksVolumeItem) => {
         const volumeInfo = item.volumeInfo || {};
 
@@ -189,7 +229,12 @@ export const searchGoogleBooks = onCall(
         };
       });
 
-      return { items };
+      return {
+        items,
+        totalItems: json.totalItems || 0,
+        startIndex,
+        pageSize: PAGE_SIZE,
+      };
     } catch (e) {
       if (e instanceof HttpsError) throw e;
       logger.error("searchGoogleBooks error", e);

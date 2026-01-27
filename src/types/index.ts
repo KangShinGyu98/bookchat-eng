@@ -104,6 +104,8 @@ export interface AlgoliaSearchResult {
 }
 
 // Google Books API types
+export type SearchMode = 'title' | 'author';
+
 export interface GoogleBookItem {
   title: string;
   author: string;
@@ -113,8 +115,17 @@ export interface GoogleBookItem {
   description?: string;
 }
 
+export interface GoogleBooksSearchRequest {
+  query: string;
+  mode: SearchMode;
+  startIndex?: number;
+}
+
 export interface GoogleBooksResponse {
   items: GoogleBookItem[];
+  totalItems: number;
+  startIndex: number;
+  pageSize: number;
 }
 
 // Toast types

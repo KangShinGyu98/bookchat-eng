@@ -5,6 +5,7 @@ import { ref, set, onDisconnect, onValue, off, serverTimestamp as rtdbServerTime
 import { db, rtdb, sendMessage, createQuestion, createOrUpdateRating, subscribeToggleCall } from "../firebase";
 import { useAuth } from "../contexts/AuthContext";
 import { useToast } from "../contexts/ToastContext";
+import { formatMessageTime, getMinuteKey } from "../utils";
 import Header from "../components/Header";
 import LoginModal from "../components/LoginModal";
 import type { Book, Message, Question } from "../types";
@@ -666,12 +667,28 @@ export default function BookChat() {
           </div>
 
           <div className="chat-messages">
-            {messages.map((msg) => {
+            {messages.map((msg, index) => {
               const isMe = firebaseUser && msg.senderUid === firebaseUser.uid;
+              const timeStr = formatMessageTime(msg.createdAt);
+              const senderName = msg.senderName || "Anonymous";
+
+              // Check if this is the first message in a group (same sender, same minute)
+              const prevMsg = index > 0 ? messages[index - 1] : null;
+              const showHeader =
+                !prevMsg ||
+                prevMsg.senderUid !== msg.senderUid ||
+                getMinuteKey(prevMsg.createdAt) !== getMinuteKey(msg.createdAt);
+
               return (
-                <div key={msg.id} className={`chat-message ${isMe ? "chat-message-me" : "chat-message-other"}`}>
-                  <div className="chat-message-sender">{msg.senderName || "Anonymous"}</div>
-                  <div className="chat-message-text">{msg.text}</div>
+                <div key={msg.id} className={`chat-message-wrapper ${isMe ? "chat-message-wrapper-me" : "chat-message-wrapper-other"}`}>
+                  {showHeader && timeStr && (
+                    <div className="chat-message-header">
+                      {isMe ? `${timeStr} - ${senderName}` : `${senderName} - ${timeStr}`}
+                    </div>
+                  )}
+                  <div className={`chat-message ${isMe ? "chat-message-me" : "chat-message-other"}`}>
+                    <div className="chat-message-text">{msg.text}</div>
+                  </div>
                 </div>
               );
             })}
