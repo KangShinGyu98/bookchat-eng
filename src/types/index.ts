@@ -103,7 +103,7 @@ export interface AlgoliaSearchResult {
   hitsPerPage: number;
 }
 
-// Naver Books API types
+// Book Search API types (Google Books, named 'Naver' for backward compatibility)
 export interface NaverBookItem {
   title: string;
   author: string;
@@ -113,11 +113,9 @@ export interface NaverBookItem {
   description?: string;
 }
 
+// Note: Response structure simplified for Google Books API
 export interface NaverBooksResponse {
   items: NaverBookItem[];
-  total: number;
-  start: number;
-  display: number;
 }
 
 // Toast types

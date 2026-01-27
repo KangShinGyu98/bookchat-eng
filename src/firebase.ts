@@ -1,7 +1,8 @@
 import { initializeApp } from "firebase/app";
 import { initializeAppCheck, ReCaptchaV3Provider } from "firebase/app-check";
 import { getAuth, connectAuthEmulator } from "firebase/auth";
-import { getFirestore, connectFirestoreEmulator } from "firebase/firestore";
+import { getFirestore, connectFirestoreEmulator, doc, getDoc } from "firebase/firestore";
+import type { Book } from "./types";
 import { getDatabase, connectDatabaseEmulator } from "firebase/database";
 import { getFunctions, connectFunctionsEmulator, httpsCallable } from "firebase/functions";
 
@@ -123,9 +124,9 @@ export const sendMainChatMessage = httpsCallable<
   { ok: boolean }
 >(functions, "sendMainChatMessage");
 
-// Book search API (Naver/Google Books)
-// TODO: Update this to use Google Books API instead of Naver
-// The function name is kept for compatibility but should search Google Books
+// Book search API (Google Books)
+// Note: Function name kept as 'callNaverBooksApi' for backward compatibility
+// Backend now uses Google Books API
 export const callNaverBooksApi = httpsCallable<
   {
     query: string;
@@ -140,3 +141,28 @@ export const callNaverBooksApi = httpsCallable<
     }>;
   }
 >(functions, "callNaverBooksApi");
+
+// ============================================
+// Firestore Direct Queries
+// ============================================
+
+/**
+ * Fetch a single book by ID from Firestore.
+ * Used for immediate UI update after book creation (bypasses Algolia indexing delay).
+ */
+export async function getBookById(bookId: string): Promise<Book | null> {
+  try {
+    const docRef = doc(db, "books", bookId);
+    const docSnap = await getDoc(docRef);
+    if (docSnap.exists()) {
+      return {
+        objectID: docSnap.id,
+        ...docSnap.data(),
+      } as Book;
+    }
+    return null;
+  } catch (error) {
+    console.error("Error fetching book by ID:", error);
+    return null;
+  }
+}

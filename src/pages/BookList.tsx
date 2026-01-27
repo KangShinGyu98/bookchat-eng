@@ -291,7 +291,18 @@ export default function BookList() {
       <ChatWidget />
 
       {/* Modals */}
-      <NewBookModal isOpen={showNewBookModal} onClose={() => setShowNewBookModal(false)} onSuccess={fetchBooks} />
+      <NewBookModal
+        isOpen={showNewBookModal}
+        onClose={() => setShowNewBookModal(false)}
+        onSuccess={(createdBook) => {
+          // Prepend the new book to the list for immediate UI update (bypasses Algolia indexing delay)
+          setBooks((prev) => {
+            // Remove duplicate if exists (by objectID)
+            const filtered = prev.filter((b) => b.objectID !== createdBook.objectID);
+            return [createdBook, ...filtered];
+          });
+        }}
+      />
 
       <LoginModal
         isOpen={showLoginModal}

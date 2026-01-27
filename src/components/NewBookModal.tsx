@@ -1,16 +1,16 @@
 import { useState } from "react";
 import { collection, query, where, getDocs, doc, getDoc } from "firebase/firestore";
-import { db, createBook, createOrUpdateRating } from "../firebase";
+import { db, createBook, createOrUpdateRating, getBookById } from "../firebase";
 import { useAuth } from "../contexts/AuthContext";
 import { useToast } from "../contexts/ToastContext";
 import BookSearchModal from "./BookSearchModal";
-import type { NaverBookItem } from "../types";
+import type { NaverBookItem, Book } from "../types";
 import "./Modal.css";
 
 interface NewBookModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSuccess: () => void;
+  onSuccess: (createdBook: Book) => void | Promise<void>;
 }
 
 export default function NewBookModal({ isOpen, onClose, onSuccess }: NewBookModalProps) {
@@ -81,18 +81,18 @@ export default function NewBookModal({ isOpen, onClose, onSuccess }: NewBookModa
       return;
     }
 
-    if (trimmedTitle.length > 100) {
-      showToast("Title must be 100 characters or less", "warning");
+    if (trimmedTitle.length > 300) {
+      showToast("Title must be 300 characters or less", "warning");
       return;
     }
 
-    if (trimmedAuthor.length > 100) {
-      showToast("Author must be 100 characters or less", "warning");
+    if (trimmedAuthor.length > 150) {
+      showToast("Author must be 150 characters or less", "warning");
       return;
     }
 
-    if (trimmedQuestion.length > 300) {
-      showToast("Question must be 300 characters or less", "warning");
+    if (trimmedQuestion.length > 500) {
+      showToast("Question must be 500 characters or less", "warning");
       return;
     }
 
@@ -141,7 +141,15 @@ export default function NewBookModal({ isOpen, onClose, onSuccess }: NewBookModa
 
         showToast("Book registered successfully");
         resetForm();
-        onSuccess();
+
+        // Fetch the created book from Firestore and pass to parent for immediate UI update
+        if (bookId) {
+          const createdBook = await getBookById(bookId);
+          if (createdBook) {
+            await onSuccess(createdBook);
+          }
+        }
+
         onClose();
       }
     } catch (error: unknown) {

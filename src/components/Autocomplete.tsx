@@ -1,7 +1,7 @@
-import { useState, useRef, useEffect, useCallback } from 'react';
-import { searchAutocomplete } from '../services/algolia';
-import type { Book } from '../types';
-import './Autocomplete.css';
+import { useState, useRef, useEffect, useCallback } from "react";
+import { searchAutocomplete } from "../services/algolia";
+import type { Book } from "../types";
+import "./Autocomplete.css";
 
 interface AutocompleteProps {
   value: string;
@@ -10,23 +10,19 @@ interface AutocompleteProps {
   placeholder?: string;
 }
 
-export default function Autocomplete({
-  value,
-  onChange,
-  onSelect,
-  placeholder = 'Search...',
-}: AutocompleteProps) {
+export default function Autocomplete({ value, onChange, onSelect, placeholder = "Search..." }: AutocompleteProps) {
   const [items, setItems] = useState<Book[]>([]);
   const [isOpen, setIsOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
-  const [lastRequestId, setLastRequestId] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const latestRequestIdRef = useRef<number>(0);
 
   const runSearch = useCallback(async (query: string, requestId: number) => {
     if (!query.trim()) {
       setItems([]);
       setIsOpen(false);
+      setActiveIndex(-1);
       return;
     }
 
@@ -34,15 +30,15 @@ export default function Autocomplete({
       const results = await searchAutocomplete(query);
 
       // Check if this is still the latest request
-      if (requestId !== lastRequestId) return;
+      if (requestId !== latestRequestIdRef.current) return;
 
       setItems(results);
-      setIsOpen(results.length > 0);
+      setIsOpen(true);
       setActiveIndex(-1);
     } catch (error) {
-      console.error('Autocomplete search error:', error);
+      console.error("Autocomplete search error:", error);
     }
-  }, [lastRequestId]);
+  }, []);
 
   const debouncedSearch = useCallback(
     (query: string) => {
@@ -51,12 +47,12 @@ export default function Autocomplete({
       }
 
       debounceTimerRef.current = setTimeout(() => {
-        const newRequestId = Date.now();
-        setLastRequestId(newRequestId);
-        runSearch(query, newRequestId);
+        const requestId = Date.now();
+        latestRequestIdRef.current = requestId; // ✅ ref에 먼저 기록
+        runSearch(query, requestId);
       }, 180);
     },
-    [runSearch]
+    [runSearch],
   );
 
   useEffect(() => {
@@ -77,21 +73,21 @@ export default function Autocomplete({
     if (!isOpen) return;
 
     switch (e.key) {
-      case 'ArrowDown':
+      case "ArrowDown":
         e.preventDefault();
         setActiveIndex((prev) => Math.min(prev + 1, items.length - 1));
         break;
-      case 'ArrowUp':
+      case "ArrowUp":
         e.preventDefault();
         setActiveIndex((prev) => Math.max(prev - 1, 0));
         break;
-      case 'Enter':
+      case "Enter":
         if (activeIndex >= 0 && items[activeIndex]) {
           e.preventDefault();
           handleSelect(items[activeIndex]);
         }
         break;
-      case 'Escape':
+      case "Escape":
         setIsOpen(false);
         setActiveIndex(-1);
         break;
@@ -99,7 +95,7 @@ export default function Autocomplete({
   };
 
   const handleSelect = (item: Book) => {
-    onChange(item.title || '');
+    onChange(item.title || "");
     setIsOpen(false);
     setActiveIndex(-1);
     onSelect(item);
@@ -114,9 +110,7 @@ export default function Autocomplete({
   };
 
   const handleFocus = () => {
-    if (value.trim() && items.length > 0) {
-      setIsOpen(true);
-    }
+    if (value.trim()) setIsOpen(true); // ✅ 포커스 시에도 패널 열 수 있게
   };
 
   return (
@@ -138,12 +132,12 @@ export default function Autocomplete({
           {items.map((item, index) => (
             <div
               key={item.objectID || index}
-              className={`autocomplete-item ${index === activeIndex ? 'is-active' : ''}`}
+              className={`autocomplete-item ${index === activeIndex ? "is-active" : ""}`}
               onMouseDown={() => handleSelect(item)}
               onMouseEnter={() => setActiveIndex(index)}
             >
-              <span className="autocomplete-title">{item.title || '-'}</span>
-              <span className="autocomplete-author"> - {item.author || '-'}</span>
+              <span className="autocomplete-title">{item.title || "-"}</span>
+              <span className="autocomplete-author"> - {item.author || "-"}</span>
             </div>
           ))}
         </div>

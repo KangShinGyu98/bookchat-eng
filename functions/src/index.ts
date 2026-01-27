@@ -4,13 +4,11 @@
  * IMPORTANT: Region is set to us-central1 as required.
  * All functions use Firebase Functions v2 API.
  *
- * TODO: Configure the following secrets before deployment:
- * - NAVER_CLIENT_ID (for Naver Books API - or replace with Google Books)
- * - NAVER_CLIENT_SECRET (for Naver Books API - or replace with Google Books)
+ * Required secrets before deployment:
+ * - GOOGLE_BOOKS_API_KEY (for Google Books API)
  *
  * To set secrets:
- * firebase functions:secrets:set NAVER_CLIENT_ID
- * firebase functions:secrets:set NAVER_CLIENT_SECRET
+ * firebase functions:secrets:set GOOGLE_BOOKS_API_KEY
  */
 
 import { setGlobalOptions } from "firebase-functions/v2";
@@ -41,9 +39,7 @@ const db = getFirestore(app);
 const rtdb = getDatabase(app);
 
 // Secrets for external APIs
-// TODO: Replace with Google Books API if not using Naver
-const NAVER_CLIENT_ID = defineSecret("NAVER_CLIENT_ID");
-const NAVER_CLIENT_SECRET = defineSecret("NAVER_CLIENT_SECRET");
+const GOOGLE_BOOKS_API_KEY = defineSecret("GOOGLE_BOOKS_API_KEY");
 
 // Types
 interface CallableContext {
@@ -65,9 +61,7 @@ function normalizeNickname(raw: string): string {
   let normalized = raw.normalize("NFC");
 
   // 2. Convert full-width characters to half-width (e.g., Ａ → A, １ → 1)
-  normalized = normalized.replace(/[\uFF01-\uFF5E]/g, (ch) =>
-    String.fromCharCode(ch.charCodeAt(0) - 0xfee0),
-  );
+  normalized = normalized.replace(/[\uFF01-\uFF5E]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0xfee0));
 
   // 3. Remove all whitespace (spaces, tabs, etc.)
   normalized = normalized.replace(/\s+/g, "");
@@ -102,17 +96,35 @@ function getDateStringFromTimestamp(timestamp: Timestamp): string {
 }
 
 // ============================================
-// NAVER/GOOGLE BOOKS API
+// GOOGLE BOOKS API
 // ============================================
 
+// Google Books API volume item type
+interface GoogleBooksVolumeItem {
+  id: string;
+  volumeInfo: {
+    title?: string;
+    authors?: string[];
+    publisher?: string;
+    imageLinks?: {
+      thumbnail?: string;
+      smallThumbnail?: string;
+    };
+    industryIdentifiers?: Array<{
+      type: string;
+      identifier: string;
+    }>;
+  };
+}
+
 /**
- * Search books using Naver Books API
- * TODO: Replace with Google Books API if preferred
+ * Search books using Google Books API
+ * Returns data in the same format as the old Naver API for frontend compatibility
  */
 export const callNaverBooksApi = onCall(
   {
     region: FUNCTIONS_REGION,
-    secrets: [NAVER_CLIENT_ID, NAVER_CLIENT_SECRET],
+    secrets: [GOOGLE_BOOKS_API_KEY],
     enforceAppCheck: !isEmulator,
   },
   async (request) => {
@@ -136,32 +148,53 @@ export const callNaverBooksApi = onCall(
     }
 
     try {
-      const url = `https://openapi.naver.com/v1/search/book.json?query=${encodeURIComponent(query)}&display=10&start=1&sort=sim`;
+      const apiKey = GOOGLE_BOOKS_API_KEY.value();
+      const url = `https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(query)}&maxResults=10&key=${apiKey}`;
 
-      const response = await fetch(url, {
-        headers: {
-          "X-Naver-Client-Id": NAVER_CLIENT_ID.value(),
-          "X-Naver-Client-Secret": NAVER_CLIENT_SECRET.value(),
-        },
-      });
-
+      const response = await fetch(url);
       const bodyText = await response.text();
-      let json;
+
+      let json: { items?: GoogleBooksVolumeItem[]; totalItems?: number };
       try {
         json = JSON.parse(bodyText);
       } catch {
-        throw new HttpsError("internal", "Naver response parse failed.");
+        throw new HttpsError("internal", "Google Books response parse failed.");
       }
 
       if (!response.ok) {
-        throw new HttpsError("internal", `Naver API error: ${response.status}`);
+        logger.error("Google Books API error", { status: response.status, body: bodyText });
+        throw new HttpsError("internal", `Google Books API error: ${response.status}`);
       }
 
-      return json;
+      // Transform Google Books response to match existing frontend format
+      const items = (json.items || []).map((item: GoogleBooksVolumeItem) => {
+        const volumeInfo = item.volumeInfo || {};
+
+        // Get ISBN (prefer ISBN_13, fallback to ISBN_10)
+        const isbn13 = volumeInfo.industryIdentifiers?.find((id) => id.type === "ISBN_13");
+        const isbn10 = volumeInfo.industryIdentifiers?.find((id) => id.type === "ISBN_10");
+        const isbn = isbn13?.identifier || isbn10?.identifier || "";
+
+        // Get image URL (use thumbnail, convert to https)
+        let image = volumeInfo.imageLinks?.thumbnail || volumeInfo.imageLinks?.smallThumbnail || "";
+        if (image.startsWith("http://")) {
+          image = image.replace("http://", "https://");
+        }
+
+        return {
+          title: volumeInfo.title || "",
+          author: (volumeInfo.authors || []).join(", "),
+          image,
+          isbn,
+          publisher: volumeInfo.publisher || "",
+        };
+      });
+
+      return { items };
     } catch (e) {
       if (e instanceof HttpsError) throw e;
-      logger.error("callNaverBooksApi error", e);
-      throw new HttpsError("internal", "Naver fetch failed.");
+      logger.error("callNaverBooksApi (Google Books) error", e);
+      throw new HttpsError("internal", "Book search failed.");
     }
   },
 );
@@ -333,14 +366,14 @@ export const createBook = onCall(
     if (!title || !author) {
       throw new HttpsError("invalid-argument", "Title and author required.");
     }
-    if (String(title).trim().length > 100) {
-      throw new HttpsError("invalid-argument", "Title max 100 characters.");
+    if (String(title).trim().length > 300) {
+      throw new HttpsError("invalid-argument", "Title max 300 characters.");
     }
-    if (String(author).trim().length > 100) {
-      throw new HttpsError("invalid-argument", "Author max 100 characters.");
+    if (String(author).trim().length > 150) {
+      throw new HttpsError("invalid-argument", "Author max 150 characters.");
     }
-    if (String(question).trim().length > 300) {
-      throw new HttpsError("invalid-argument", "Question max 300 characters.");
+    if (String(question).trim().length > 500) {
+      throw new HttpsError("invalid-argument", "Question max 500 characters.");
     }
 
     const userSnap = await db.collection("users").doc(uid).get();
@@ -746,10 +779,7 @@ export const sendMessage = onCall(
     }
 
     try {
-      const [userSnap, bookSnap] = await Promise.all([
-        db.collection("users").doc(uid).get(),
-        db.collection("books").doc(bookId).get(),
-      ]);
+      const [userSnap, bookSnap] = await Promise.all([db.collection("users").doc(uid).get(), db.collection("books").doc(bookId).get()]);
 
       if (!bookSnap.exists) {
         throw new HttpsError("not-found", "Book not found.");
