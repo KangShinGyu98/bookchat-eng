@@ -38,18 +38,7 @@ bookchat-eng/
 └── firebase.json          # Firebase configuration
 ```
 
-## Getting Started
+## Links
 
-```bash
-# Install dependencies
-npm install
-
-# Start development server
-npm run dev
-
-# Build for production
-npm run build
-
-# Preview production build
-npm run preview
-```
+- Website : [bookchat-eng](https://bookchat-eng.web.app/)
+- Notion(Korean) : [Notion](https://omniscient-cross-bcd.notion.site/bookchat-31ab4b4655828041bc0fe9cb80e7d1a2)
