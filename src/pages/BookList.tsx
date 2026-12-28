@@ -6,6 +6,7 @@ import { searchBooks } from "../services/algolia";
 import { useAuth } from "../contexts/AuthContext";
 import { useToast } from "../contexts/ToastContext";
 import Header from "../components/Header";
+import Footer from "../components/Footer";
 import Pagination from "../components/Pagination";
 import Autocomplete from "../components/Autocomplete";
 import ChatWidget from "../components/ChatWidget";
@@ -313,10 +314,7 @@ export default function BookList() {
         }}
       />
 
-      {/* Footer */}
-      <footer className="footer">
-        <p>BookChat - Share and discuss your favorite books</p>
-      </footer>
+      <Footer />
     </div>
   );
 }

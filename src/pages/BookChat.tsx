@@ -7,6 +7,7 @@ import { useToast } from "../contexts/ToastContext";
 import { bookPresencePath, useOnlineCount, usePresence } from "../hooks/usePresence";
 import { formatMessageTime, getMinuteKey } from "../utils";
 import Header from "../components/Header";
+import Footer from "../components/Footer";
 import LoginModal from "../components/LoginModal";
 import type { Book, Message, Question } from "../types";
 import "./BookChat.css";
@@ -756,10 +757,7 @@ export default function BookChat() {
         </div>
       )}
 
-      {/* Footer */}
-      <footer className="footer">
-        <p>BookChat - Share and discuss your favorite books</p>
-      </footer>
+      <Footer />
     </div>
   );
 }
