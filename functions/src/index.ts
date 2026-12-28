@@ -24,6 +24,10 @@ import { getAuth } from "firebase-admin/auth";
 // IMPORTANT: Functions region is us-central1
 const FUNCTIONS_REGION = "us-central1";
 
+// Presence entries older than this are ghosts left by a missed onDisconnect.
+// Keep in sync with STALE_MS in src/hooks/usePresence.ts
+const PRESENCE_STALE_MS = 15 * 60 * 1000;
+
 // Global options
 setGlobalOptions({ maxInstances: 10, region: FUNCTIONS_REGION });
 
@@ -947,10 +951,17 @@ export const onMessage = onDocumentCreated(
 
     type PresenceInfo = {
       state?: "online" | "offline";
+      joinedAt?: number;
+      lastActive?: number;
     };
 
+    const now = Date.now();
+
     const onlineUsers = Object.entries(presenceData as Record<string, PresenceInfo>)
-      .filter(([, info]) => info.state === "online")
+      .filter(
+        ([, info]) =>
+          info.state === "online" && now - (info.lastActive ?? info.joinedAt ?? 0) < PRESENCE_STALE_MS,
+      )
       .map(([uid]) => uid);
 
     // Filter out online users - only notify offline subscribers
