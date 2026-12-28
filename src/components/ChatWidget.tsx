@@ -5,7 +5,6 @@ import {
   orderBy,
   onSnapshot,
 } from 'firebase/firestore';
-import { doc, getDoc } from 'firebase/firestore';
 import { db, sendMainChatMessage } from '../firebase';
 import { useAuth } from '../contexts/AuthContext';
 import { useToast } from '../contexts/ToastContext';
@@ -15,7 +14,7 @@ import type { Message } from '../types';
 import './ChatWidget.css';
 
 export default function ChatWidget() {
-  const { firebaseUser, userProfile } = useAuth();
+  const { firebaseUser } = useAuth();
   const { showToast } = useToast();
 
   const [isOpen, setIsOpen] = useState(true);
@@ -28,21 +27,8 @@ export default function ChatWidget() {
 
   const uid = firebaseUser?.uid;
   const isAnonymous = firebaseUser?.isAnonymous ?? true;
-  const photoURL = firebaseUser?.photoURL || null;
-  const profileNickname = userProfile?.nickname;
-
-  const getPresenceFields = useCallback(async () => {
-    let nickname = profileNickname || 'Anonymous';
-    if (uid && !profileNickname && !isAnonymous) {
-      try {
-        const userDoc = await getDoc(doc(db, 'users', uid));
-        nickname = userDoc.data()?.nickname || 'Anonymous';
-      } catch (error) {
-        console.error('Error getting nickname:', error);
-      }
-    }
-    return { nickname, photoURL, isAnonymous };
-  }, [uid, isAnonymous, photoURL, profileNickname]);
+  // This record is public. The database rules require a nickname, so write an empty one.
+  const getPresenceFields = useCallback(() => ({ nickname: '', isAnonymous }), [isAnonymous]);
 
   usePresence(MAIN_CHAT_PRESENCE_PATH, uid, getPresenceFields);
   const memberCount = useOnlineCount(MAIN_CHAT_PRESENCE_PATH);

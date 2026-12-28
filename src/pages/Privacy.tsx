@@ -13,7 +13,7 @@ export default function Privacy() {
       <h2>1. The short version</h2>
       <ul>
         <li>What you post, your nickname and your user ID are public. Anyone can read them without signing in.</li>
-        <li>Your email address and your Google display name are not shown to other users.</li>
+        <li>Your email address, Google display name and profile photo are not shown to other users.</li>
         <li>BookChat has no ads and does not include Google Analytics or advertising trackers.</li>
         <li>There is no automatic deletion and no “delete my account” button. Contact us and we will handle it.</li>
       </ul>
@@ -28,8 +28,7 @@ export default function Privacy() {
         </li>
         <li>
           <strong>Online status.</strong> While a chat is open we record your user ID, whether you are a guest, when you joined and when
-          you were last active. In the open chat on the book list, this record also holds your nickname and, if you signed in with
-          Google, the address of your Google profile photo.
+          you were last active.
         </li>
         <li>
           <strong>Technical data.</strong> The providers in section 5 receive your IP address and browser details when your browser connects
@@ -76,8 +75,7 @@ export default function Privacy() {
         <li>Chat messages, questions and registered books, with the poster’s user ID, name on the site and the time.</li>
         <li>Your nickname, the user ID it belongs to, and when it was set.</li>
         <li>
-          Your online status record, including your profile photo address in the open chat. The site only displays the number of people
-          online, but others can read the record itself.
+          Your online status record. The site only displays the number of people online, but others can read the record itself.
         </li>
         <li>
           Average ratings and the number of ratings, members and subscribers. If a book has very few ratings, the average may reveal yours.
@@ -90,7 +88,10 @@ export default function Privacy() {
 
       <h3>Only you and us</h3>
       <ul>
-        <li>Your email address, Google display name, settings, list of subscribed books, notifications and individual ratings.</li>
+        <li>
+          Your email address, Google display name, profile photo address, settings, list of subscribed books, notifications and individual
+          ratings.
+        </li>
       </ul>
       <p>We may also disclose data when the law requires it.</p>
 
