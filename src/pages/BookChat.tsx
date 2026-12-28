@@ -1,10 +1,10 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useSearchParams, useNavigate } from "react-router-dom";
 import { doc, getDoc, collection, query, orderBy, onSnapshot, getDocs, where, limit, writeBatch, updateDoc, deleteDoc } from "firebase/firestore";
-import { ref, set, onDisconnect, onValue, off, serverTimestamp as rtdbServerTimestamp } from "firebase/database";
-import { db, rtdb, sendMessage, createQuestion, createOrUpdateRating, subscribeToggleCall } from "../firebase";
+import { db, sendMessage, createQuestion, createOrUpdateRating, subscribeToggleCall } from "../firebase";
 import { useAuth } from "../contexts/AuthContext";
 import { useToast } from "../contexts/ToastContext";
+import { bookPresencePath, useOnlineCount, usePresence } from "../hooks/usePresence";
 import { formatMessageTime, getMinuteKey } from "../utils";
 import Header from "../components/Header";
 import LoginModal from "../components/LoginModal";
@@ -26,7 +26,6 @@ export default function BookChat() {
   const [subscribeState, setSubscribeState] = useState<"subscribe" | "unsubscribe">("unsubscribe");
   const [autoSubscribe, setAutoSubscribe] = useState(false);
   const [rating, setRating] = useState(0);
-  const [onlineCount, setOnlineCount] = useState(0);
   const [subscribedCount, setSubscribedCount] = useState(0);
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
   const [carouselDirection, setCarouselDirection] = useState<"left" | "right" | null>(null);
@@ -120,50 +119,24 @@ export default function BookChat() {
   }, [bookId]);
 
   // Join presence room
-  useEffect(() => {
-    if (!bookId || !firebaseUser) return;
+  const uid = firebaseUser?.uid;
+  const isAnonymous = firebaseUser?.isAnonymous ?? true;
+  const presencePath = bookId ? bookPresencePath(bookId) : null;
+  const getPresenceFields = useCallback(() => ({ state: "online", isAnonymous }), [isAnonymous]);
 
-    const presenceRef = ref(rtdb, `presence/${bookId}/users/${firebaseUser.uid}`);
+  usePresence(presencePath, uid, getPresenceFields);
+  const onlineCount = useOnlineCount(presencePath, { excludeAnonymous: true });
 
-    set(presenceRef, {
-      state: "online",
-      isAnonymous: firebaseUser.isAnonymous,
-      joinedAt: rtdbServerTimestamp(),
-    });
-
-    onDisconnect(presenceRef).remove();
-
-    return () => {
-      // Clean up
-    };
-  }, [bookId, firebaseUser]);
-
-  // Listen for presence changes
+  // Listen for subscriber count changes
   useEffect(() => {
     if (!bookId) return;
 
-    const membersRef = ref(rtdb, `presence/${bookId}/users`);
-    const bookRef = doc(db, "books", bookId);
-
-    const rtdbHandler = (snapshot: { val: () => Record<string, { isAnonymous: boolean }> | null }) => {
-      const val = snapshot.val() || {};
-      const count = Object.values(val).filter((m) => !m.isAnonymous).length;
-      setOnlineCount(count);
-    };
-
-    onValue(membersRef, rtdbHandler);
-
-    const fsUnsub = onSnapshot(bookRef, (snap) => {
+    return onSnapshot(doc(db, "books", bookId), (snap) => {
       const data = snap.data();
       if (data) {
         setSubscribedCount(data.subscribedMembers ?? 0);
       }
     });
-
-    return () => {
-      off(membersRef, "value", rtdbHandler);
-      fsUnsub();
-    };
   }, [bookId]);
 
   // Initialize subscription state

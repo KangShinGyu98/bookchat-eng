@@ -13,6 +13,7 @@ import {
 import { doc, getDoc, onSnapshot } from "firebase/firestore";
 import { ref, remove, onDisconnect } from "firebase/database";
 import { auth, db, rtdb, registerUser } from "../firebase";
+import { leaveAllPresence } from "../hooks/usePresence";
 import type { User } from "../types";
 
 interface AuthContextType {
@@ -125,6 +126,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             const anonUserRef = ref(rtdb, `mainchatroom/presence/users/${beforeUid}`);
             await onDisconnect(anonUserRef).cancel();
             await remove(anonUserRef);
+            await leaveAllPresence();
 
             result = await signInWithCredential(auth, cred);
             // User already exists (that's why link failed), no need to register
@@ -162,6 +164,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // Clean up presence
         const presenceRef = ref(rtdb, `mainchatroom/presence/users/${user.uid}`);
         await remove(presenceRef);
+        await leaveAllPresence();
       }
       await signOut(auth);
       setUserProfile(null);
