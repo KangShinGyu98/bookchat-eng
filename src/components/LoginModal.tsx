@@ -58,6 +58,17 @@ export default function LoginModal({ isOpen, onClose, onSuccess }: LoginModalPro
             </svg>
             Login with Google
           </button>
+          <p className="login-terms-notice">
+            By continuing, you agree to the{" "}
+            <a href="/terms" target="_blank" rel="noopener noreferrer">
+              Terms of Service
+            </a>{" "}
+            and acknowledge the{" "}
+            <a href="/privacy" target="_blank" rel="noopener noreferrer">
+              Privacy Policy
+            </a>
+            .
+          </p>
         </div>
       </div>
     </div>

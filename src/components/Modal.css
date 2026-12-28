@@ -114,6 +114,23 @@
   cursor: not-allowed;
 }
 
+.login-terms-notice {
+  margin-top: 0.75rem;
+  font-size: 0.8rem;
+  line-height: 1.5;
+  text-align: center;
+  color: var(--color-text-muted);
+}
+
+.login-terms-notice a {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.login-terms-notice a:hover {
+  color: var(--color-text);
+}
+
 /* Search Bar (for BookSearchModal) */
 .search-bar {
   display: flex;
