@@ -77,15 +77,6 @@ export interface Member {
   lastAccessAt?: Timestamp;
 }
 
-export interface PresenceUser {
-  uid: string;
-  nickname?: string;
-  photoURL?: string | null;
-  isAnonymous: boolean;
-  joinedAt: number;
-  state?: 'online' | 'offline';
-}
-
 // Search/Filter types
 export interface SearchCondition {
   pageIndex: number;
