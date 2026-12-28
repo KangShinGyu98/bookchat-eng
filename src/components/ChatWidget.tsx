@@ -1,33 +1,18 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import {
   collection,
   query,
   orderBy,
   onSnapshot,
 } from 'firebase/firestore';
-import {
-  ref,
-  set,
-  update,
-  remove,
-  onDisconnect,
-  onValue,
-  serverTimestamp as rtdbServerTimestamp,
-} from 'firebase/database';
 import { doc, getDoc } from 'firebase/firestore';
-import { db, rtdb, sendMainChatMessage } from '../firebase';
+import { db, sendMainChatMessage } from '../firebase';
 import { useAuth } from '../contexts/AuthContext';
 import { useToast } from '../contexts/ToastContext';
+import { MAIN_CHAT_PRESENCE_PATH, useOnlineCount, usePresence } from '../hooks/usePresence';
 import { formatMessageTime, getMinuteKey } from '../utils';
 import type { Message } from '../types';
 import './ChatWidget.css';
-
-const PRESENCE_PATH = 'mainchatroom/presence/users';
-// Entries whose lastActive is older than STALE_MS are ghosts left by a missed onDisconnect.
-const HEARTBEAT_MS = 5 * 60 * 1000;
-const STALE_MS = 15 * 60 * 1000;
-
-type PresenceMember = { joinedAt?: number; lastActive?: number };
 
 export default function ChatWidget() {
   const { firebaseUser, userProfile } = useAuth();
@@ -35,7 +20,6 @@ export default function ChatWidget() {
 
   const [isOpen, setIsOpen] = useState(true);
   const [messages, setMessages] = useState<Message[]>([]);
-  const [memberCount, setMemberCount] = useState(0);
   const [inputText, setInputText] = useState('');
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
@@ -47,104 +31,21 @@ export default function ChatWidget() {
   const photoURL = firebaseUser?.photoURL || null;
   const profileNickname = userProfile?.nickname;
 
-  // Join presence room on every (re)connect: register onDisconnect first, then write
-  useEffect(() => {
-    if (!uid) return;
-
-    const memberRef = ref(rtdb, `${PRESENCE_PATH}/${uid}`);
-    let cancelled = false;
-    let joined = false;
-
-    const resolveNickname = async () => {
-      if (profileNickname) return profileNickname;
-      if (isAnonymous) return 'Anonymous';
+  const getPresenceFields = useCallback(async () => {
+    let nickname = profileNickname || 'Anonymous';
+    if (uid && !profileNickname && !isAnonymous) {
       try {
         const userDoc = await getDoc(doc(db, 'users', uid));
-        return userDoc.data()?.nickname || 'Anonymous';
+        nickname = userDoc.data()?.nickname || 'Anonymous';
       } catch (error) {
         console.error('Error getting nickname:', error);
-        return 'Anonymous';
       }
-    };
-
-    const join = async () => {
-      try {
-        const nickname = await resolveNickname();
-        if (cancelled) return;
-        await onDisconnect(memberRef).remove();
-        if (cancelled) return;
-        await set(memberRef, {
-          nickname,
-          photoURL,
-          isAnonymous,
-          joinedAt: rtdbServerTimestamp(),
-          lastActive: rtdbServerTimestamp(),
-        });
-        joined = !cancelled;
-      } catch (error) {
-        console.error('Error joining chat presence:', error);
-      }
-    };
-
-    const unsubscribe = onValue(ref(rtdb, '.info/connected'), (snapshot) => {
-      joined = false;
-      if (snapshot.val() === true) join();
-    });
-
-    const heartbeat = setInterval(() => {
-      if (!joined) return;
-      // Rules reject the update if the entry is gone (e.g. another tab with this uid closed): re-join
-      update(memberRef, { lastActive: rtdbServerTimestamp() }).catch(join);
-    }, HEARTBEAT_MS);
-
-    return () => {
-      cancelled = true;
-      unsubscribe();
-      clearInterval(heartbeat);
-    };
+    }
+    return { nickname, photoURL, isAnonymous };
   }, [uid, isAnonymous, photoURL, profileNickname]);
 
-  // Leave presence room when the uid changes or the widget unmounts
-  useEffect(() => {
-    if (!uid) return;
-
-    const memberRef = ref(rtdb, `${PRESENCE_PATH}/${uid}`);
-    return () => {
-      // After sign-out these may be denied; AuthContext already removed the entry then.
-      onDisconnect(memberRef).cancel().catch(() => {});
-      remove(memberRef).catch(() => {});
-    };
-  }, [uid]);
-
-  // Listen for member count, skipping ghost entries whose heartbeat stopped
-  useEffect(() => {
-    let members: Record<string, PresenceMember> = {};
-    let serverTimeOffset = 0;
-
-    const recount = () => {
-      const now = Date.now() + serverTimeOffset;
-      const active = Object.values(members).filter(
-        (m) => now - (m.lastActive ?? m.joinedAt ?? 0) < STALE_MS
-      );
-      setMemberCount(active.length);
-    };
-
-    const unsubscribeOffset = onValue(ref(rtdb, '.info/serverTimeOffset'), (snapshot) => {
-      serverTimeOffset = snapshot.val() ?? 0;
-      recount();
-    });
-    const unsubscribeMembers = onValue(ref(rtdb, PRESENCE_PATH), (snapshot) => {
-      members = snapshot.val() || {};
-      recount();
-    });
-    const timer = setInterval(recount, HEARTBEAT_MS);
-
-    return () => {
-      unsubscribeOffset();
-      unsubscribeMembers();
-      clearInterval(timer);
-    };
-  }, []);
+  usePresence(MAIN_CHAT_PRESENCE_PATH, uid, getPresenceFields);
+  const memberCount = useOnlineCount(MAIN_CHAT_PRESENCE_PATH);
 
   // Subscribe to messages
   useEffect(() => {
